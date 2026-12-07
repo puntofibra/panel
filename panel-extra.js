@@ -1255,7 +1255,7 @@ function openConsole(){
 
   var css = document.createElement('style');
   css.textContent =
-    '@keyframes pfPzBlink{0%,100%{opacity:1;filter:drop-shadow(0 0 0 rgba(239,68,68,0));transform:scale(1)}50%{opacity:.25;filter:drop-shadow(0 0 6px rgba(239,68,68,.95));transform:scale(1.18)}}'+
+    '@keyframes pfPzBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(1.18)}}'+
     '.pfPzVencida{animation:pfPzBlink 1s ease-in-out infinite!important;display:inline-block;}'+
     '[data-pfpz]{cursor:context-menu;}'+
     '#pfPzPop{position:fixed;z-index:2147483000;min-width:240px;max-width:330px;background:linear-gradient(160deg,#0b1220,#111c2e);color:#e2e8f0;border:1px solid rgba(34,197,94,.55);border-radius:14px;padding:12px 14px 11px;box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.04) inset,0 0 18px rgba(34,197,94,.18);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;opacity:0;transform:translateY(6px) scale(.97);transition:opacity .16s ease,transform .16s ease;pointer-events:auto;}'+
