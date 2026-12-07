@@ -1216,3 +1216,153 @@ function openConsole(){
   // solo en los subpaneles (Fede, Wil…), cuando ya han entrado
   var n = 0; (function esperar(){ if (window.PF_SUB){ setTimeout(function(){ pedir(false); }, 1500); return; } if (++n < 2000) setTimeout(esperar, 1500); })();
 })();
+
+/* ===== PAUSAS: clic derecho en ⏸️ / ⏸️⏸️ muestra la fecha + parpadeo si pasan de 90 días ===== */
+(function(){
+  if (window.__PF_PAUSAS) return; window.__PF_PAUSAS = true;
+  var DIA = 86400000;
+  function lista(){ try{ return (typeof FILTERED!=='undefined' && FILTERED && FILTERED.length) ? FILTERED : ((typeof CONTRATOS!=='undefined' && CONTRATOS) ? CONTRATOS : []); }catch(e){ return []; } }
+  function ts(v){
+    if (v == null || v === '') return 0;
+    var k = 0;
+    try{ if (typeof dateToTS === 'function') k = dateToTS(v); }catch(e){}
+    if (!k){
+      var s = String(v).trim(), m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[ T,]+(\d{1,2}):(\d{2}))?/);
+      if (m){ var y = +m[3]; if (y < 100) y += 2000; k = new Date(y, m[2]-1, +m[1], +(m[4]||0), +(m[5]||0)).getTime(); }
+      else { var d = new Date(s); k = isNaN(d) ? 0 : d.getTime(); }
+    }
+    if (!k) return 0; var yy = new Date(k).getFullYear(); return (yy >= 2000 && yy <= 2100) ? k : 0;
+  }
+  function nP(it){ return (String(it['44']||'').match(/⏸/g)||[]).length; }
+  function instCeros(it){ return /^0{1,2}[\/\-]0{1,2}[\/\-]0{2,4}$/.test(String(it['15']||'').trim()); }
+  function dos(n){ return (n<10?'0':'')+n; }
+  function fmt(k, hora){ var d = new Date(k); var s = dos(d.getDate())+'-'+dos(d.getMonth()+1)+'-'+d.getFullYear(); if (hora && (d.getHours()||d.getMinutes())) s += ' a las '+dos(d.getHours())+':'+dos(d.getMinutes()); return s; }
+  // datos de la pausa de un contrato
+  function info(it){
+    var n = nP(it); if (!n) return null;
+    if (n >= 2){
+      if (window.PF_SUB) return null;                       // en subpaneles la doble pausa no existe
+      var f = ts(it['52']), vence = 0, calc = false;
+      if (f) vence = f + 90*DIA;
+      else if (!instCeros(it)){ var fi = ts(it['15']); if (fi){ vence = fi + 270*DIA; calc = true; } }
+      return { n:2, f:f, vence:vence, calc:calc };
+    }
+    var f1 = ts(it['53']);
+    return { n:1, f:f1, vence: f1 ? f1 + 90*DIA : 0, calc:false };
+  }
+  function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim(); }
+  function digs(s){ return String(s||'').replace(/\D/g,''); }
+
+  var css = document.createElement('style');
+  css.textContent =
+    '@keyframes pfPzBlink{0%,100%{opacity:1;filter:drop-shadow(0 0 0 rgba(239,68,68,0));transform:scale(1)}50%{opacity:.25;filter:drop-shadow(0 0 6px rgba(239,68,68,.95));transform:scale(1.18)}}'+
+    '.pfPzVencida{animation:pfPzBlink 1s ease-in-out infinite!important;display:inline-block;}'+
+    '[data-pfpz]{cursor:context-menu;}'+
+    '#pfPzPop{position:fixed;z-index:2147483000;min-width:240px;max-width:330px;background:linear-gradient(160deg,#0b1220,#111c2e);color:#e2e8f0;border:1px solid rgba(34,197,94,.55);border-radius:14px;padding:12px 14px 11px;box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.04) inset,0 0 18px rgba(34,197,94,.18);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;opacity:0;transform:translateY(6px) scale(.97);transition:opacity .16s ease,transform .16s ease;pointer-events:auto;}'+
+    '#pfPzPop.on{opacity:1;transform:none;}'+
+    '#pfPzPop .t{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#4ade80;font-weight:700;margin-bottom:6px;}'+
+    '#pfPzPop .f{font-size:17px;font-weight:700;color:#fff;}'+
+    '#pfPzPop .s{opacity:.78;margin-top:2px;}'+
+    '#pfPzPop .v{margin-top:8px;padding:6px 9px;border-radius:9px;font-weight:600;}'+
+    '#pfPzPop .v.ok{background:rgba(34,197,94,.12);color:#86efac;}'+
+    '#pfPzPop .v.mal{background:rgba(239,68,68,.16);color:#fca5a5;animation:pfPzBlink 1.4s ease-in-out infinite;}'+
+    '#pfPzPop .n{margin-top:6px;font-size:11px;opacity:.6;}';
+  (document.head||document.documentElement).appendChild(css);
+
+  // busca dentro de la fila el elemento más pequeño que tiene el icono de pausa
+  function icono(tr){
+    var best = null;
+    var els = tr.querySelectorAll('img,span,i,b,div,td,button');
+    for (var i = 0; i < els.length; i++){
+      var el = els[i], has = el.tagName === 'IMG' ? /⏸/.test(el.alt||el.title||'') : /⏸/.test(el.textContent||'');
+      if (!has) continue;
+      if (!best || best.contains(el)) best = el;
+    }
+    return best;
+  }
+  // identifica el contrato de una fila: por nº de fila en los atributos o, si no, por los datos visibles
+  function contratoDeFila(tr, cand){
+    var attrs = '';
+    for (var i = 0, a = tr.attributes; i < a.length; i++) attrs += ' ' + a[i].value;
+    var nums = attrs.match(/\d+/g) || [];
+    if (nums.length){ for (var j = 0; j < cand.length; j++){ if (cand[j].__row != null && nums.indexOf(String(cand[j].__row)) >= 0) return cand[j]; } }
+    var txt = norm(tr.textContent), dg = digs(tr.textContent), best = null, bs = 0;
+    cand.forEach(function(it){
+      var s = 0, doc = norm(it['20']), tel = digs(it['22']), nom = norm(it['21']), dir = norm(it['23']).slice(0,18);
+      if (doc.length >= 5 && txt.indexOf(doc) >= 0) s += 4;
+      if (tel.length >= 9 && dg.indexOf(tel) >= 0) s += 3;
+      if (nom.length >= 4 && txt.indexOf(nom.slice(0,22)) >= 0) s += 2;
+      if (dir.length >= 6 && txt.indexOf(dir) >= 0) s += 1;
+      var sol = String(it['14']||'').trim(); if (sol && tr.textContent.indexOf(sol) >= 0) s += 1;
+      if (s > bs){ bs = s; best = it; }
+    });
+    return bs >= 2 ? best : null;
+  }
+  var MAPA = {}, seq = 0;
+  function decorar(){
+    var v = document.getElementById('view-contratos'); if (!v) return;
+    var cand = lista().filter(function(it){ return nP(it) > 0; }); if (!cand.length) return;
+    var hoy = Date.now(), usados = {};
+    var trs = v.querySelectorAll('tr');
+    for (var i = 0; i < trs.length; i++){
+      var tr = trs[i]; if (tr.closest('thead')) continue;
+      var ic = icono(tr); if (!ic) continue;
+      var it = contratoDeFila(tr, cand.filter(function(c){ return !usados[c.__row]; }));
+      if (!it) continue; if (it.__row != null) usados[it.__row] = 1;
+      var inf = info(it); if (!inf) continue;
+      var id = ic.getAttribute('data-pfpz'); if (!id){ id = 'p' + (++seq); ic.setAttribute('data-pfpz', id); }
+      MAPA[id] = it;
+      var venc = inf.vence && hoy >= inf.vence;
+      ic.classList.toggle('pfPzVencida', !!venc);
+    }
+  }
+  var tmr = null;
+  function pronto(){ clearTimeout(tmr); tmr = setTimeout(function(){ try{ decorar(); }catch(e){} }, 180); }
+  (function enganchar(){
+    var v = document.getElementById('view-contratos');
+    if (!v){ setTimeout(enganchar, 1500); return; }
+    try{ new MutationObserver(pronto).observe(v, { childList:true, subtree:true, characterData:true }); }catch(e){}
+    pronto();
+  })();
+  setInterval(pronto, 60000);   // por si cambia el día con el panel abierto
+
+  // ---------- globito con la fecha ----------
+  var pop = null;
+  function cerrar(){ if (!pop) return; var p = pop; pop = null; p.classList.remove('on'); setTimeout(function(){ p.remove(); }, 170); }
+  function mostrar(it, x, y){
+    cerrar();
+    var inf = info(it); if (!inf) return;
+    var hoy = Date.now(), ico = inf.n === 2 ? '⏸️⏸️ DOBLE PAUSA' : '⏸️ PAUSA', h = '';
+    h += '<div class="t">' + ico + '</div>';
+    if (inf.f){
+      var dias = Math.floor((hoy - inf.f) / DIA);
+      h += '<div class="f">Puesta el ' + fmt(inf.f, true) + '</div>';
+      h += '<div class="s">Hace ' + dias + ' ' + (dias === 1 ? 'día' : 'días') + '</div>';
+    } else {
+      h += '<div class="f">Sin fecha guardada</div><div class="s">Este estado se puso antes de que se guardara la fecha.</div>';
+    }
+    if (inf.vence){
+      var pasado = Math.floor((hoy - inf.vence) / DIA);
+      if (hoy >= inf.vence) h += '<div class="v mal">⚠️ Plazo de 90 días pasado' + (pasado > 0 ? ' hace ' + pasado + ' ' + (pasado === 1 ? 'día' : 'días') : ' hoy') + ' (venció el ' + fmt(inf.vence) + ')</div>';
+      else { var q = Math.ceil((inf.vence - hoy) / DIA); h += '<div class="v ok">⏳ Faltan ' + q + ' ' + (q === 1 ? 'día' : 'días') + ' para los 90 días (' + fmt(inf.vence) + ')</div>'; }
+      if (inf.calc) h += '<div class="n">* Sin fecha de doble pausa: se calcula con la instalación + 270 días.</div>';
+    }
+    var nom = String(it['21']||'').trim(); if (nom) h += '<div class="n">' + nom.replace(/[<>&]/g,'') + '</div>';
+    pop = document.createElement('div'); pop.id = 'pfPzPop'; pop.innerHTML = h;
+    document.body.appendChild(pop);
+    var w = pop.offsetWidth, hh = pop.offsetHeight;
+    var L = Math.min(x + 12, innerWidth - w - 10), T = Math.min(y + 12, innerHeight - hh - 10);
+    pop.style.left = Math.max(10, L) + 'px'; pop.style.top = Math.max(10, T) + 'px';
+    requestAnimationFrame(function(){ if (pop) pop.classList.add('on'); });
+  }
+  window.addEventListener('contextmenu', function(e){
+    var el = e.target && e.target.closest ? e.target.closest('[data-pfpz]') : null;
+    if (!el) return;
+    var it = MAPA[el.getAttribute('data-pfpz')]; if (!it) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    mostrar(it, e.clientX, e.clientY);
+  }, true);
+  document.addEventListener('mousedown', function(e){ if (pop && !pop.contains(e.target)) cerrar(); }, true);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cerrar(); }, true);
+  window.addEventListener('scroll', cerrar, true);
+})();
