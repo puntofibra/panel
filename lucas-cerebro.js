@@ -4035,7 +4035,7 @@ var lastPicks = {};
 
   /* =====================================================================
      BOTÓN «💡 FILTROS ESPECIALES» (a la derecha de LIMPIAR FILTROS): abre un
-     menú flotante con filtros ya preparados. Solo en el panel de Manu.
+     menú flotante con filtros ya preparados. También en los subpaneles (sin doble pausa).
      Abrir el menú es gratis; cada filtro pulsado cobra 0,019 € de Lucas IA.
      1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros,
         ❌ ⏸️ ⏸️⏸️ al buscador + OMITIR, 🛜✅, y HASTA = hoy hace 3 meses,
@@ -4078,7 +4078,8 @@ var lastPicks = {};
     try{ clearSearch(); }catch(e){}
     setTimeout(function(){
       try{
-        [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]', '.icoBtn.icoDoblePausa' ].forEach(function(sel){
+        // en los subpaneles no existe la doble pausa: solo ❌ y ⏸️
+        ( window.PF_SUB ? [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]' ] : [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]', '.icoBtn.icoDoblePausa' ] ).forEach(function(sel){
           var b=fespIcono(sel); if(b && !b.classList.contains('active')) b.click();
         });
         var om=document.getElementById('btnOmitir'), omOn=false;
@@ -4119,7 +4120,6 @@ var lastPicks = {};
   }
   (function(){
     function montar(){
-      if(window.PF_SUB) return true;
       if(document.getElementById('btnFiltrosEsp')) return true;
       var lim=document.getElementById('btnLimpiarIA'); if(!lim || !lim.parentNode) return false;
       if(!document.getElementById('fespCss')){ var st=document.createElement('style'); st.id='fespCss';
