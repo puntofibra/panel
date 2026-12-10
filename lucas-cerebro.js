@@ -4139,7 +4139,7 @@ var lastPicks = {};
         document.head.appendChild(st); }
       var b=document.createElement('button'); b.type='button'; b.id='btnFiltrosEsp'; b.className=lim.className.replace(/\biaOn\b/g,'').trim();
       b.innerHTML='<span class="fespBombilla">💡</span><span class="fespRobot">🤖</span><span>FILTROS ESPECIALES</span>';
-      b.title='Filtros ya preparados';
+      b.title='Filtros con IA';
       b.addEventListener('click', function(ev){ ev.stopPropagation(); fespAbrir(b); });
       lim.parentNode.insertBefore(b, lim.nextSibling);
       document.addEventListener('click', function(ev){ var m=document.getElementById('fespMenu'); if(m && !m.contains(ev.target)) fespCerrar(); });
