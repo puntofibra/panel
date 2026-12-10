@@ -4127,7 +4127,8 @@ var lastPicks = {};
       if(!document.getElementById('fespCss')){ var st=document.createElement('style'); st.id='fespCss';
         st.textContent='#btnFiltrosEsp{display:inline-flex;align-items:center;gap:8px;margin-left:10px;background:#fff!important;color:#111!important;border:1px solid #f5c400!important;box-shadow:0 0 0 2px rgba(255,214,0,.18);white-space:nowrap}'+
           '#btnFiltrosEsp:hover{background:#fffbe6!important}'+
-          '#btnFiltrosEsp .fespBombilla{display:inline-block;font-size:17px;line-height:1;animation:fespLuz 1.2s ease-in-out infinite}'+
+          '#btnFiltrosEsp .fespBombilla{display:inline-block;font-size:17px;line-height:1;filter:drop-shadow(0 0 5px rgba(255,214,0,.85))}'+
+          '#btnFiltrosEsp .fespRobot{display:inline-block;font-size:17px;line-height:1;margin-left:-4px}'+
           '@keyframes fespLuz{0%,100%{filter:drop-shadow(0 0 2px rgba(255,214,0,.5)) brightness(1);transform:scale(1)}50%{filter:drop-shadow(0 0 9px rgba(255,214,0,1)) drop-shadow(0 0 16px rgba(255,190,0,.8)) brightness(1.35);transform:scale(1.12)}}'+
           '#fespMenu{position:fixed;z-index:99999;min-width:320px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:8px;animation:fespIn .16s ease-out}'+
           '@keyframes fespIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}'+
@@ -4137,7 +4138,7 @@ var lastPicks = {};
           '#fespMenu .fespIco{font-size:16px}';
         document.head.appendChild(st); }
       var b=document.createElement('button'); b.type='button'; b.id='btnFiltrosEsp'; b.className=lim.className.replace(/\biaOn\b/g,'').trim();
-      b.innerHTML='<span class="fespBombilla">💡</span><span>FILTROS ESPECIALES</span>';
+      b.innerHTML='<span class="fespBombilla">💡</span><span class="fespRobot">🤖</span><span>FILTROS ESPECIALES</span>';
       b.title='Filtros ya preparados';
       b.addEventListener('click', function(ev){ ev.stopPropagation(); fespAbrir(b); });
       lim.parentNode.insertBefore(b, lim.nextSibling);
