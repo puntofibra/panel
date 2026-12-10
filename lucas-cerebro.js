@@ -4052,7 +4052,9 @@ var lastPicks = {};
   B._fespFiltra = function(list){
     var dt=document.getElementById('dateTo'), df=document.getElementById('dateFrom');
     var hasta = dt && dt.value ? fespParse(dt.value) : 0, desde = df && df.value ? fespParse(df.value) : 0;
+    var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
+      try{ if(apg && apg(it)) return false; }catch(e){}
       var t=String(it['15']||'').trim();
       if(!instEsFecha(t) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(t)) return false;   // sin fecha real o 00-00-0000
       var k=fespParse(t); if(!k) return false;
