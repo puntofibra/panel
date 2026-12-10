@@ -3209,6 +3209,7 @@ var lastPicks = {};
     try{ if(typeof FIBRA_MODE!=='undefined' && FIBRA_MODE) return true; }catch(e){}
     try{ if(typeof OMITIR_MODE!=='undefined' && OMITIR_MODE) return true; }catch(e){}
     if(B._finst) return true;   // botón «Fecha inst.»
+    if(B._fesp) return true;    // filtro especial (modo ciego)
     try{ if(typeof ICON_FILTERS!=='undefined' && ICON_FILTERS && (ICON_FILTERS.col44 || ICON_FILTERS.col45)) return true; }catch(e){}
     return false;
   }
@@ -4037,9 +4038,10 @@ var lastPicks = {};
      BOTÓN «💡 FILTROS ESPECIALES» (a la derecha de LIMPIAR FILTROS): abre un
      menú flotante con filtros ya preparados. También en los subpaneles (sin doble pausa).
      Abrir el menú es gratis; cada filtro pulsado cobra 0,019 € de Lucas IA.
-     1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros,
-        ❌ ⏸️ ⏸️⏸️ al buscador + OMITIR, 🛜✅, y HASTA = hoy hace 3 meses,
-        contando por la FECHA DE INSTALACIÓN (no la de solicitud).
+     Modo ciego: no se ve qué ha seleccionado, solo se enciende LIMPIAR FILTROS.
+     1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros y deja
+        solo contratos con fibra, sin ❌/⏸️/⏸️⏸️, no apagados (gris) e instalados
+        hasta hoy hace 3 meses (por FECHA DE INSTALACIÓN).
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4049,18 +4051,17 @@ var lastPicks = {};
     return 0;
   }
   // con el filtro especial puesto, HASTA cuenta por fecha de instalación (si la cambias a mano, también)
+  // MODO CIEGO: no toca buscador, iconos, OMITIR, 🛜 ni fechas; solo se enciende LIMPIAR FILTROS
   B._fespFiltra = function(list){
-    var dt=document.getElementById('dateTo'), df=document.getElementById('dateFrom');
-    var hasta = dt && dt.value ? fespParse(dt.value) : 0, desde = df && df.value ? fespParse(df.value) : 0;
+    var f=B._fesp; if(!f || !f.hasta) return list;
     var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
+      var st=String(it['44']||''); if(st.indexOf('❌')>=0 || st.indexOf('⏸')>=0) return false;   // fuera ❌, ⏸️ y ⏸️⏸️
+      if(!tieneFibra(it)) return false;                                                              // solo con fibra (1 o más)
       var t=String(it['15']||'').trim();
       if(!instEsFecha(t) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(t)) return false;   // sin fecha real o 00-00-0000
-      var k=fespParse(t); if(!k) return false;
-      if(hasta && k>hasta) return false;
-      if(desde && k<desde) return false;
-      return true;
+      var k=fespParse(t); return !!k && k<=f.hasta;                                       // instalada hace 3 meses o más
     });
   };
   function fespIso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
@@ -4069,30 +4070,13 @@ var lastPicks = {};
     var d=Math.min(n.getDate(), new Date(y, m+1, 0).getDate());   // 31 de mayo → 28/29 de febrero
     return new Date(y, m, d);
   }
-  function fespIcono(sel){
-    var ref=document.getElementById('btnFiltroBlink') || document.getElementById('btnOmitir'), c=ref;
-    while(c && c!==document.body){ var b=c.querySelector(sel); if(b) return b; c=c.parentNode; }
-    return document.querySelector(sel);
-  }
   function fespCerrar(){ var m=document.getElementById('fespMenu'); if(m) m.remove(); }
   function fespPausadas(){
     fespCerrar();
     try{ clearSearch(); }catch(e){}
     setTimeout(function(){
       try{
-        // en los subpaneles no existe la doble pausa: solo ❌ y ⏸️
-        ( window.PF_SUB ? [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]' ] : [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]', '.icoBtn.icoDoblePausa' ] ).forEach(function(sel){
-          var b=fespIcono(sel); if(b && !b.classList.contains('active')) b.click();
-        });
-        var om=document.getElementById('btnOmitir'), omOn=false;
-        try{ omOn = typeof OMITIR_MODE!=='undefined' && !!OMITIR_MODE; }catch(e){}
-        if(om && !omOn) om.click();
-        var fs=document.getElementById('btnFibraSi'), fOn=false;
-        try{ fOn = typeof FIBRA_MODE!=='undefined' && FIBRA_MODE===1; }catch(e){}
-        if(fs && !fOn && !fs.classList.contains('active')) fs.click();
-        var dt=document.getElementById('dateTo');
-        if(dt){ dt.value=fespIso(fespHace3Meses()); dt.dispatchEvent(new Event('input',{bubbles:true})); dt.dispatchEvent(new Event('change',{bubbles:true})); }
-        B._fesp=1;
+        B._fesp = { id:'pausadas', hasta: fespHace3Meses().getTime() };
         try{ PAGE=1; }catch(e){}
         try{ applyFilters(); }catch(e){}
         try{ pintarBtnIA(); }catch(e){}
