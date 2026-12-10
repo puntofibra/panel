@@ -3335,8 +3335,9 @@ var lastPicks = {};
       try{ r=af.apply(this, arguments); }
       finally{
         try{
-          if(((LSNAP && FIA) || B._finst) && Array.isArray(FILTERED)){
+          if(((LSNAP && FIA) || B._finst || B._fesp) && Array.isArray(FILTERED)){
             if(LSNAP && FIA){ var set={}; LSNAP.forEach(function(k){ set[k]=1; }); FILTERED = FILTERED.filter(function(it){ return set[it.__row]; }); }
+            if(B._fesp){ try{ FILTERED = B._fespFiltra(FILTERED); }catch(e){} }
             if(B._finst===3){ FILTERED = FILTERED.filter(function(it){ return !instEsFecha(it['15']); }); }
             else if(B._finst){ var quiereVerde = B._finst===2; FILTERED = FILTERED.filter(function(it){ if(!instEsFecha(it['15'])) return false; return instVerde(it)===quiereVerde; }); }
             var maxP=Math.max(1, Math.ceil(FILTERED.length/500)); if(typeof PAGE==='number' && PAGE>maxP) PAGE=maxP;
@@ -3349,7 +3350,7 @@ var lastPicks = {};
       return r;
     };
     window.applyFilters.__lp = true;
-    if(typeof window.clearSearch==='function'){ var cs0=window.clearSearch; var csW=function(){ LSNAP=null; B._finst=0; try{ window.dispatchEvent(new CustomEvent('pf:lucasLimpia')); }catch(e){} try{ pintarFinst(); }catch(e){} return cs0.apply(this, arguments); }; for(var k in cs0){ try{ csW[k]=cs0[k]; }catch(e){} } window.clearSearch=csW; }
+    if(typeof window.clearSearch==='function'){ var cs0=window.clearSearch; var csW=function(){ LSNAP=null; B._finst=0; B._fesp=0; try{ window.dispatchEvent(new CustomEvent('pf:lucasLimpia')); }catch(e){} try{ pintarFinst(); }catch(e){} return cs0.apply(this, arguments); }; for(var k in cs0){ try{ csW[k]=cs0[k]; }catch(e){} } window.clearSearch=csW; }
     return true;
   }
   (function(){ var n=0, iv=setInterval(function(){ if(montarPersistencia() || ++n>300) clearInterval(iv); }, 1000); })();
@@ -4027,6 +4028,116 @@ var lastPicks = {};
       });
       ref.parentNode.insertBefore(b, ref.nextSibling);
       pintarFinst();
+      return true;
+    }
+    var n=0, iv=setInterval(function(){ if(montar() || ++n>120) clearInterval(iv); }, 1000);
+  })();
+
+  /* =====================================================================
+     BOTÓN «💡 FILTROS ESPECIALES» (a la derecha de LIMPIAR FILTROS): abre un
+     menú flotante con filtros ya preparados. Solo en el panel de Manu.
+     1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros,
+        ❌ ⏸️ ⏸️⏸️ al buscador + OMITIR, 🛜✅, y HASTA = hoy hace 3 meses,
+        contando por la FECHA DE INSTALACIÓN (no la de solicitud).
+     ===================================================================== */
+  B._fesp = 0;
+  function fespParse(v){
+    v=String(v||'').trim(); var m;
+    if((m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/))){ var y=+m[3]; if(y<100) y+=2000; return new Date(y, +m[2]-1, +m[1]).getTime(); }
+    if((m=v.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/))) return new Date(+m[1], +m[2]-1, +m[3]).getTime();
+    return 0;
+  }
+  // con el filtro especial puesto, HASTA cuenta por fecha de instalación (si la cambias a mano, también)
+  B._fespFiltra = function(list){
+    var dt=document.getElementById('dateTo'), df=document.getElementById('dateFrom');
+    var hasta = dt && dt.value ? fespParse(dt.value) : 0, desde = df && df.value ? fespParse(df.value) : 0;
+    return list.filter(function(it){
+      var t=String(it['15']||'').trim();
+      if(!instEsFecha(t) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(t)) return false;   // sin fecha real o 00-00-0000
+      var k=fespParse(t); if(!k) return false;
+      if(hasta && k>hasta) return false;
+      if(desde && k<desde) return false;
+      return true;
+    });
+  };
+  function fespIso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  function fespHace3Meses(){
+    var n=new Date(), y=n.getFullYear(), m=n.getMonth()-3; while(m<0){ m+=12; y--; }
+    var d=Math.min(n.getDate(), new Date(y, m+1, 0).getDate());   // 31 de mayo → 28/29 de febrero
+    return new Date(y, m, d);
+  }
+  function fespIcono(sel){
+    var ref=document.getElementById('btnFiltroBlink') || document.getElementById('btnOmitir'), c=ref;
+    while(c && c!==document.body){ var b=c.querySelector(sel); if(b) return b; c=c.parentNode; }
+    return document.querySelector(sel);
+  }
+  function fespCerrar(){ var m=document.getElementById('fespMenu'); if(m) m.remove(); }
+  function fespPausadas(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        [ '.icoBtn[title="❌"]', '.icoBtn[title="⏸️"]', '.icoBtn.icoDoblePausa' ].forEach(function(sel){
+          var b=fespIcono(sel); if(b && !b.classList.contains('active')) b.click();
+        });
+        var om=document.getElementById('btnOmitir'), omOn=false;
+        try{ omOn = typeof OMITIR_MODE!=='undefined' && !!OMITIR_MODE; }catch(e){}
+        if(om && !omOn) om.click();
+        var fs=document.getElementById('btnFibraSi'), fOn=false;
+        try{ fOn = typeof FIBRA_MODE!=='undefined' && FIBRA_MODE===1; }catch(e){}
+        if(fs && !fOn && !fs.classList.contains('active')) fs.click();
+        var dt=document.getElementById('dateTo');
+        if(dt){ dt.value=fespIso(fespHace3Meses()); dt.dispatchEvent(new Event('input',{bubbles:true})); dt.dispatchEvent(new Event('change',{bubbles:true})); }
+        B._fesp=1;
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
+  var FESP_LISTA = [
+    { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas }
+    // aquí irán los próximos filtros especiales
+  ];
+  function fespAbrir(btn){
+    if(document.getElementById('fespMenu')){ fespCerrar(); return; }
+    var r=btn.getBoundingClientRect(), m=document.createElement('div'); m.id='fespMenu';
+    m.innerHTML='<div class="fespTit">💡 Filtros especiales</div>';
+    FESP_LISTA.forEach(function(f){
+      var o=document.createElement('button'); o.type='button'; o.className='fespOpt';
+      o.innerHTML='<span class="fespIco">'+f.ico+'</span><span>'+f.t+'</span>';
+      o.onclick=function(ev){ ev.stopPropagation(); f.fn(); };
+      m.appendChild(o);
+    });
+    m.style.top=(r.bottom+8)+'px';
+    document.body.appendChild(m);
+    var w=m.offsetWidth, x=Math.min(r.left, window.innerWidth-w-12); m.style.left=Math.max(8,x)+'px';
+  }
+  (function(){
+    function montar(){
+      if(window.PF_SUB) return true;
+      if(document.getElementById('btnFiltrosEsp')) return true;
+      var lim=document.getElementById('btnLimpiarIA'); if(!lim || !lim.parentNode) return false;
+      if(!document.getElementById('fespCss')){ var st=document.createElement('style'); st.id='fespCss';
+        st.textContent='#btnFiltrosEsp{display:inline-flex;align-items:center;gap:8px;margin-left:10px;background:#fff!important;color:#111!important;border:1px solid #f5c400!important;box-shadow:0 0 0 2px rgba(255,214,0,.18);white-space:nowrap}'+
+          '#btnFiltrosEsp:hover{background:#fffbe6!important}'+
+          '#btnFiltrosEsp .fespBombilla{display:inline-block;font-size:17px;line-height:1;animation:fespLuz 1.2s ease-in-out infinite}'+
+          '@keyframes fespLuz{0%,100%{filter:drop-shadow(0 0 2px rgba(255,214,0,.5)) brightness(1);transform:scale(1)}50%{filter:drop-shadow(0 0 9px rgba(255,214,0,1)) drop-shadow(0 0 16px rgba(255,190,0,.8)) brightness(1.35);transform:scale(1.12)}}'+
+          '#fespMenu{position:fixed;z-index:99999;min-width:320px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:8px;animation:fespIn .16s ease-out}'+
+          '@keyframes fespIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}'+
+          '#fespMenu .fespTit{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;padding:6px 10px 8px}'+
+          '#fespMenu .fespOpt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #eef0f3;background:#fafafa;border-radius:10px;padding:10px 12px;margin:4px 0;font-weight:700;font-size:13px;color:#111;cursor:pointer;transition:background .15s,border-color .15s}'+
+          '#fespMenu .fespOpt:hover{background:#fffbe6;border-color:#f5c400}'+
+          '#fespMenu .fespIco{font-size:16px}';
+        document.head.appendChild(st); }
+      var b=document.createElement('button'); b.type='button'; b.id='btnFiltrosEsp'; b.className=lim.className.replace(/\biaOn\b/g,'').trim();
+      b.innerHTML='<span class="fespBombilla">💡</span><span>FILTROS ESPECIALES</span>';
+      b.title='Filtros ya preparados';
+      b.addEventListener('click', function(ev){ ev.stopPropagation(); fespAbrir(b); });
+      lim.parentNode.insertBefore(b, lim.nextSibling);
+      document.addEventListener('click', function(ev){ var m=document.getElementById('fespMenu'); if(m && !m.contains(ev.target)) fespCerrar(); });
+      window.addEventListener('scroll', fespCerrar, true); window.addEventListener('resize', fespCerrar);
+      document.addEventListener('keydown', function(ev){ if(ev.key==='Escape') fespCerrar(); });
       return true;
     }
     var n=0, iv=setInterval(function(){ if(montar() || ++n>120) clearInterval(iv); }, 1000);
