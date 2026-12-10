@@ -4036,6 +4036,7 @@ var lastPicks = {};
   /* =====================================================================
      BOTÓN «💡 FILTROS ESPECIALES» (a la derecha de LIMPIAR FILTROS): abre un
      menú flotante con filtros ya preparados. Solo en el panel de Manu.
+     Abrir el menú es gratis; cada filtro pulsado cobra 0,019 € de Lucas IA.
      1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros,
         ❌ ⏸️ ⏸️⏸️ al buscador + OMITIR, 🛜✅, y HASTA = hoy hace 3 meses,
         contando por la FECHA DE INSTALACIÓN (no la de solicitud).
@@ -4106,7 +4107,10 @@ var lastPicks = {};
     FESP_LISTA.forEach(function(f){
       var o=document.createElement('button'); o.type='button'; o.className='fespOpt';
       o.innerHTML='<span class="fespIco">'+f.ico+'</span><span>'+f.t+'</span>';
-      o.onclick=function(ev){ ev.stopPropagation(); f.fn(); };
+      o.onclick=function(ev){ ev.stopPropagation();
+        // cada filtro especial cuesta 1,9 cént. de Lucas IA (abrir el menú es gratis); sin saldo no funciona
+        if(SALDO!=null && SALDO<COSTE){ fespCerrar(); return sinSaldo(function(){}); }
+        f.fn(); saldoConsumir(COSTE); };
       m.appendChild(o);
     });
     m.style.top=(r.bottom+8)+'px';
