@@ -4069,6 +4069,7 @@ var lastPicks = {};
       try{ if(apg && apg(it)) return false; }catch(e){}
       if(f.id==='instalar'){                                                                         // fibras pendientes de instalar
         if(!tieneFibra(it)) return false;
+        var sI=String(it['44']||''); if(sI.indexOf('❌')>=0 || sI.indexOf('⏸')>=0) return false;    // fuera ❌, ⏸️ y ⏸️⏸️
         return !instEsFecha(it['15']);                                                               // sin fecha (xx-xx-xxxx, xx/xx/xxxx); textos y vacíos sí salen
       }
       var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
