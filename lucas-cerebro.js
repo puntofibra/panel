@@ -4087,10 +4087,10 @@ var lastPicks = {};
     var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
-      if(f.id==='bajar1'){                                                                           // pendientes de bajar a 1 €: Simyo con «-» en 🚥
+      if(f.id==='bajar1'){                                                                           // pendientes de bajar a 1 €: Simyo con «-» o 😓 en 🚥
         if(String(it['2']||'').toUpperCase().indexOf('SIMYO')<0) return false;
         var e1=String(it['44']==null?'':it['44']).replace(/\uFE0F/g,'').trim();
-        return e1==='' || e1==='-' || e1==='–' || e1==='—';
+        return e1==='' || e1==='-' || e1==='–' || e1==='—' || e1.indexOf('\u{1F613}')>=0;   // «-» o 😓
       }
       if(f.id==='instalar'){                                                                         // fibras pendientes de instalar
         if(!tieneFibra(it)) return false;
