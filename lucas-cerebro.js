@@ -3395,6 +3395,14 @@ var lastPicks = {};
   }
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
+      // deja marcada en azul la fila del contrato pulsado (como al hacer clic), para recordar con cuál estaba
+      try{
+        var tbM=document.getElementById('tbody');
+        if(tbM && it && it.__row!=null){
+          var trM=tbM.querySelector('tr[data-row="'+String(it.__row).replace(/"/g,'')+'"]');
+          if(trM){ tbM.querySelectorAll('tr.rowPicked').forEach(function(x){ x.classList.remove('rowPicked'); }); trM.classList.add('rowPicked'); }
+        }
+      }catch(e){}
       var alts=[]; try{ alts=pfAlternativos(it); }catch(e){ console.warn('[Borrador alternativo]', e); }
       var otras=[]; try{ otras=pfOtrasAlternativas(it, alts); }catch(e){ console.warn('[Borrador alternativo]', e); }
       // aunque no haya alternativos, se enseña la tabla con solo este contrato para confirmar con «Copiar este»
