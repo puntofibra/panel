@@ -4092,6 +4092,13 @@ var lastPicks = {};
         var e1=String(it['44']==null?'':it['44']).replace(/\uFE0F/g,'').trim();
         return e1==='' || e1==='-' || e1==='–' || e1==='—' || e1.indexOf('\u{1F613}')>=0;   // «-» o 😓
       }
+      if(f.id==='instaladas'){                                                                       // fibras instaladas (pausar la anterior): con fecha real y sin 🆗 en ℹ️
+        if(!tieneFibra(it)) return false;
+        var fi=String(it['15']==null?'':it['15']).trim();
+        if(!instEsFecha(fi) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(fi) || /^0{4}[\/\-.]/.test(fi)) return false;   // sin fecha o 00-00-0000
+        var inf=String(it['45']==null?'':it['45']);
+        return !(inf.indexOf('\u{1F197}')>=0 || /\bok\b/i.test(inf));                           // fuera los que ya tienen 🆗
+      }
       if(f.id==='instalar'){                                                                         // fibras pendientes de instalar
         if(!tieneFibra(it)) return false;
         var sI=String(it['44']||''); if(sI.indexOf('❌')>=0 || sI.indexOf('⏸')>=0) return false;    // fuera ❌, ⏸️ y ⏸️⏸️
@@ -4259,8 +4266,21 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  function fespInstaladas(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'instaladas', hasta:1 };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   var FESP_LISTA = [
     { t:'Fibras pendientes de instalar', ico:'🛜', fn:fespInstalar },
+    { t:'Fibras instaladas (pausar la anterior)', ico:'🛜', fn:fespInstaladas },
     { t:'Contratos pendientes de bajar a 1€', ico:'🪙', fn:fespBajar1 },
     { t:'Líneas pendientes de pausar a 0€', ico:'🤑', fn:fespPausar0, soloAdmin:true },
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
