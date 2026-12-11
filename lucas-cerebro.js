@@ -3403,6 +3403,15 @@ var lastPicks = {};
           '#pfAltOv .pfAltOp small.pfAltEx b{display:inline;font-size:12.5px;color:#0f172a;font-weight:800}'+
           '#pfAltOv .pfAltOp .pc{margin-left:auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#dcfce7;color:#166534;white-space:nowrap}'+
           '#pfAltOv .pfAltPie{display:flex;justify-content:space-between;gap:8px;margin-top:14px}'+
+          '#pfAltOv .pfAltBox.pfAltAncho{width:min(1700px,calc(100% - 24px))}'+
+          '#pfAltOv .pfAltTablaWrap{overflow:auto;border:1px solid #e2e8f0;border-radius:14px;max-height:62vh}'+
+          '#pfAltOv #pfAltTabla{width:100%;margin:0}'+
+          '#pfAltOv #pfAltTbody td{pointer-events:none}'+
+          '#pfAltOv #pfAltThead th{pointer-events:none;position:sticky;top:0;z-index:1}'+
+          '#pfAltOv #pfAltTbody td:last-child{pointer-events:auto;text-align:center}'+
+          '#pfAltOv #pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
+          '#pfAltOv .pfAltCopiar{border:1px solid #16a34a;background:#f0fdf4;color:#166534;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background .15s,transform .1s}'+
+          '#pfAltOv .pfAltCopiar:hover{background:#16a34a;color:#fff;transform:translateY(-1px)}'+
           '#pfAltOv .pfAltBtn{border:1px solid #e2e8f0;background:#f1f5f9;border-radius:12px;padding:9px 16px;font-weight:800;cursor:pointer;font:inherit;font-weight:800}';
         document.head.appendChild(st); }
       var ov=document.createElement('div'); ov.id='pfAltOv'; ov.innerHTML='<div class="pfAltBox"></div>'; document.body.appendChild(ov);
@@ -3439,7 +3448,30 @@ var lastPicks = {};
         if(a==='atras') return paso1();
         if(a==='x') return fin(null);
       });
-      paso1();
+      // vista en TABLA, igual que la de Contratos: este contrato + los alternativos, con «Copiar este» en Acciones
+      function vistaTabla(){
+        if(typeof buildTable!=='function') return false;
+        var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
+        var filas=[it].concat(alts);
+        box.classList.add('pfAltAncho');
+        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Este contrato y los anteriores con la misma cuenta bancaria y la misma dirección (o parecida).</p>'+
+          '<div class="pfAltTablaWrap"><table class="'+(tabMain ? esc(tabMain.className) : '')+'" id="pfAltTabla"><thead><tr id="pfAltThead"></tr></thead><tbody id="pfAltTbody"></tbody></table></div>'+
+          '<div class="pfAltPie"><span></span><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
+        try{ buildTable('pfAltThead','pfAltTbody', filas, false); }catch(e){ console.warn('[Borrador alternativo] tabla', e); return false; }
+        var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
+        var trs=box.querySelectorAll('#pfAltTbody > tr'); if(!trs.length) return false;
+        var ths=box.querySelectorAll('#pfAltThead > th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
+        trs.forEach(function(tr, idx){
+          var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
+          var td=tds[tds.length-1]; td.innerHTML='';
+          var bt=document.createElement('button'); bt.type='button'; bt.className='pfAltCopiar'; bt.textContent='📝 Copiar este';
+          bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fin(o); }, true);
+          td.appendChild(bt);
+          if(o===it) tr.classList.add('pfAltEste');
+        });
+        return true;
+      }
+      if(!vistaTabla()) paso1();
     });
   };
 
