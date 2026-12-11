@@ -3400,6 +3400,7 @@ var lastPicks = {};
           '#pfAltOv .pfAltOp .i{font-size:22px}'+
           '#pfAltOv .pfAltOp b{display:block;font-size:14px}'+
           '#pfAltOv .pfAltOp small{display:block;font-size:12px;color:#64748b;margin-top:2px}'+
+          '#pfAltOv .pfAltOp small.pfAltEx b{display:inline;font-size:12.5px;color:#0f172a;font-weight:800}'+
           '#pfAltOv .pfAltOp .pc{margin-left:auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#dcfce7;color:#166534;white-space:nowrap}'+
           '#pfAltOv .pfAltPie{display:flex;justify-content:space-between;gap:8px;margin-top:14px}'+
           '#pfAltOv .pfAltBtn{border:1px solid #e2e8f0;background:#f1f5f9;border-radius:12px;padding:9px 16px;font-weight:800;cursor:pointer;font:inherit;font-weight:800}';
@@ -3414,7 +3415,8 @@ var lastPicks = {};
       function resumen(o){
         var k=ts(o['14']), f=k ? fmtD(new Date(k)) : 'sin fecha';
         return '<b>'+esc(titleCase(String(o['21']||'').trim())||'Sin nombre')+' · '+esc(o['2']?compName(o['2']):'')+'</b>'+
-          '<small>Solicitud '+esc(f)+' · '+esc(String(o['23']||'').replace(/\*{3}[^*]*\*{3}/g,'').trim()||'sin dirección')+'</small>';
+          '<small>Solicitud '+esc(f)+' · '+esc(String(o['23']||'').replace(/\*{3}[^*]*\*{3}/g,'').trim()||'sin dirección')+'</small>'+
+          '<small class="pfAltEx">Ciclo <b>'+esc(String(o['29']==null?'':o['29']).trim()||'—')+'</b> · Estado 🚥 <b>'+esc(String(o['44']==null?'':o['44']).trim()||'–')+'</b></small>';
       }
       function paso1(){
         box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Hay '+alts.length+' '+(alts.length===1?'contrato anterior':'contratos anteriores')+' con la misma cuenta y la misma dirección.</p>'+
