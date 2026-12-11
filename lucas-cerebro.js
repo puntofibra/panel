@@ -3210,6 +3210,7 @@ var lastPicks = {};
     try{ if(typeof OMITIR_MODE!=='undefined' && OMITIR_MODE) return true; }catch(e){}
     if(B._finst) return true;   // botón «Fecha inst.»
     if(B._fesp) return true;    // filtro especial (modo ciego)
+    if(B._guion) return true;   // botón «-» (sin estado en 🚥)
     try{ if(typeof ICON_FILTERS!=='undefined' && ICON_FILTERS && (ICON_FILTERS.col44 || ICON_FILTERS.col45)) return true; }catch(e){}
     return false;
   }
@@ -3336,9 +3337,11 @@ var lastPicks = {};
       try{ r=af.apply(this, arguments); }
       finally{
         try{
-          if(((LSNAP && FIA) || B._finst || B._fesp) && Array.isArray(FILTERED)){
+          if(((LSNAP && FIA) || B._finst || B._fesp || B._guion) && Array.isArray(FILTERED)){
             if(LSNAP && FIA){ var set={}; LSNAP.forEach(function(k){ set[k]=1; }); FILTERED = FILTERED.filter(function(it){ return set[it.__row]; }); }
             if(B._fesp){ try{ FILTERED = B._fespFiltra(FILTERED); }catch(e){} }
+            if(B._guion){ var omG=false; try{ omG=(typeof OMITIR_MODE!=='undefined' && !!OMITIR_MODE); }catch(e){}
+              FILTERED = FILTERED.filter(function(it){ return sinEstado44(it) !== omG; }); }   // «-» = sin estado en 🚥 (con OMITIR, al revés)
             if(B._finst===3){ FILTERED = FILTERED.filter(function(it){ return !instEsFecha(it['15']); }); }
             else if(B._finst){ var quiereVerde = B._finst===2; FILTERED = FILTERED.filter(function(it){ if(!instEsFecha(it['15'])) return false; return instVerde(it)===quiereVerde; }); }
             var maxP=Math.max(1, Math.ceil(FILTERED.length/500)); if(typeof PAGE==='number' && PAGE>maxP) PAGE=maxP;
@@ -3351,10 +3354,27 @@ var lastPicks = {};
       return r;
     };
     window.applyFilters.__lp = true;
-    if(typeof window.clearSearch==='function'){ var cs0=window.clearSearch; var csW=function(){ LSNAP=null; B._finst=0; B._fesp=0; try{ window.dispatchEvent(new CustomEvent('pf:lucasLimpia')); }catch(e){} try{ pintarFinst(); }catch(e){} return cs0.apply(this, arguments); }; for(var k in cs0){ try{ csW[k]=cs0[k]; }catch(e){} } window.clearSearch=csW; }
+    if(typeof window.clearSearch==='function'){ var cs0=window.clearSearch; var csW=function(){ LSNAP=null; B._finst=0; B._fesp=0; B._guion=0; try{ window.dispatchEvent(new CustomEvent('pf:lucasLimpia')); }catch(e){} try{ pintarFinst(); }catch(e){} return cs0.apply(this, arguments); }; for(var k in cs0){ try{ csW[k]=cs0[k]; }catch(e){} } window.clearSearch=csW; }
     return true;
   }
   (function(){ var n=0, iv=setInterval(function(){ if(montarPersistencia() || ++n>300) clearInterval(iv); }, 1000); })();
+
+  /* Botón «-» del buscador: muestra los contratos SIN ESTADO en 🚥 (ni ❌ ⏸️ ⏸️⏸️ ❓ 🤑 🪙 😓).
+     Sustituye al filtro original (que buscaba un «-» escrito en la columna ℹ️). Con OMITIR, al revés. */
+  B._guion = 0;
+  function sinEstado44(it){
+    var e=String(it['44']==null?'':it['44']);
+    return !(e.indexOf('❌')>=0 || e.indexOf('⏸')>=0 || e.indexOf('❓')>=0 || e.indexOf('\u{1F911}')>=0 || e.indexOf('\u{1FA99}')>=0 || e.indexOf('\u{1F613}')>=0);
+  }
+  document.addEventListener('click', function(ev){
+    var b=ev.target && ev.target.closest ? ev.target.closest('#searchIcos .icoBtn[data-ico="-"]') : null; if(!b) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation();
+    B._guion = B._guion ? 0 : 1;
+    b.classList.toggle('active', !!B._guion);
+    try{ PAGE=1; }catch(e){}
+    try{ applyFilters(); }catch(e){}
+    try{ pintarBtnIA(); }catch(e){}
+  }, true);
 
   /* =====================================================================
      PARPADEO DE LUCAS: solo cuando está entero fuera (fotogramas 5 y 6).
