@@ -4087,6 +4087,11 @@ var lastPicks = {};
     var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
+      if(f.id==='bajar1'){                                                                           // pendientes de bajar a 1 €: Simyo con «-» en 🚥
+        if(String(it['2']||'').toUpperCase().indexOf('SIMYO')<0) return false;
+        var e1=String(it['44']==null?'':it['44']).replace(/\uFE0F/g,'').trim();
+        return e1==='' || e1==='-' || e1==='–' || e1==='—';
+      }
       if(f.id==='instalar'){                                                                         // fibras pendientes de instalar
         if(!tieneFibra(it)) return false;
         var sI=String(it['44']||''); if(sI.indexOf('❌')>=0 || sI.indexOf('⏸')>=0) return false;    // fuera ❌, ⏸️ y ⏸️⏸️
@@ -4242,8 +4247,21 @@ var lastPicks = {};
       new MutationObserver(function(){ if(pend) return; pend=true; setTimeout(function(){ pend=false; fespMascaraInstalar(); }, 30); }).observe(tb, { childList:true });
     }, 1000);
   })();
+  function fespBajar1(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'bajar1', hasta:1 };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   var FESP_LISTA = [
     { t:'Fibras pendientes de instalar', ico:'🛜', fn:fespInstalar },
+    { t:'Contratos pendientes de bajar a 1€', ico:'🪙', fn:fespBajar1 },
     { t:'Líneas pendientes de pausar a 0€', ico:'🤑', fn:fespPausar0, soloAdmin:true },
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
     { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
