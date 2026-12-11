@@ -4096,6 +4096,7 @@ var lastPicks = {};
         if(!tieneFibra(it)) return false;
         var fi=String(it['15']==null?'':it['15']).trim();
         if(!instEsFecha(fi) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(fi) || /^0{4}[\/\-.]/.test(fi)) return false;   // sin fecha o 00-00-0000
+        var kfi=fespParse(fi); if(!kfi || kfi<new Date(2026,8,1).getTime()) return false;       // instaladas desde el 01-09-2026
         var inf=String(it['45']==null?'':it['45']);
         return !(inf.indexOf('\u{1F197}')>=0 || /\bok\b/i.test(inf));                           // fuera los que ya tienen 🆗
       }
