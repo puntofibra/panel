@@ -4042,6 +4042,8 @@ var lastPicks = {};
      1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros y deja
         solo contratos con fibra, sin ❌/⏸️/⏸️⏸️, no apagados (gris) e instalados
         hasta hoy hace 3 meses (por FECHA DE INSTALACIÓN).
+     2) «Fibra con 6 meses que ya deberían estar de baja»: igual, pero solo omite ❌
+        (los ⏸️/⏸️⏸️ sí salen) e instalados hasta hoy hace 6 meses.
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4057,16 +4059,18 @@ var lastPicks = {};
     var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
-      var st=String(it['44']||''); if(st.indexOf('❌')>=0 || st.indexOf('⏸')>=0) return false;   // fuera ❌, ⏸️ y ⏸️⏸️
+      var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
+      if(f.id!=='baja' && st.indexOf('⏸')>=0) return false;                                         // pausadas: fuera también ⏸️ y ⏸️⏸️
       if(!tieneFibra(it)) return false;                                                              // solo con fibra (1 o más)
       var t=String(it['15']||'').trim();
       if(!instEsFecha(t) || /^0{1,2}[\/\-.]0{1,2}[\/\-.]0{2,4}$/.test(t)) return false;   // sin fecha real o 00-00-0000
-      var k=fespParse(t); return !!k && k<=f.hasta;                                       // instalada hace 3 meses o más
+      var k=fespParse(t); return !!k && k<=f.hasta;                                       // instalada hace 3 (o 6) meses o más
     });
   };
   function fespIso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
-  function fespHace3Meses(){
-    var n=new Date(), y=n.getFullYear(), m=n.getMonth()-3; while(m<0){ m+=12; y--; }
+  function fespHace3Meses(){ return fespHaceMeses(3); }
+  function fespHaceMeses(k){
+    var n=new Date(), y=n.getFullYear(), m=n.getMonth()-k; while(m<0){ m+=12; y--; }
     var d=Math.min(n.getDate(), new Date(y, m+1, 0).getDate());   // 31 de mayo → 28/29 de febrero
     return new Date(y, m, d);
   }
@@ -4083,8 +4087,21 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  function fespBaja(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'baja', hasta: fespHaceMeses(6).getTime() };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   var FESP_LISTA = [
-    { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas }
+    { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
+    { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja }
     // aquí irán los próximos filtros especiales
   ];
   function fespAbrir(btn){
