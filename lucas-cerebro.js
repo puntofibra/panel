@@ -4179,6 +4179,49 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  /* Máscara SOLO visual del filtro «Fibras pendientes de instalar» (no se guarda nada en la celda):
+     solicitud de más de 4 días → parpadeo amarillo (si Instalación está vacía, muestra «DEMORADO»);
+     7 días o más → parpadeo rojo (vacía: «MUY DEMORADO»). Al quitar el filtro desaparece. */
+  function fespMascaraInstalar(){
+    try{
+      var tb=document.getElementById('tbody'); if(!tb) return;
+      var on = B._fesp && B._fesp.id==='instalar';
+      tb.querySelectorAll('.fespDemTxt').forEach(function(x){ x.remove(); });
+      tb.querySelectorAll('td.fespDemA,td.fespDemR').forEach(function(td){ td.classList.remove('fespDemA','fespDemR'); });
+      if(!on || !Array.isArray(FILTERED)) return;
+      var porFila={}; FILTERED.forEach(function(it){ porFila[String(it.__row)]=it; });
+      var hoy=new Date(); hoy.setHours(0,0,0,0);
+      tb.querySelectorAll('tr[data-row]').forEach(function(tr){
+        var it=porFila[tr.getAttribute('data-row')]; if(!it) return;
+        var td=tr.querySelector('td[data-id="15"]'); if(!td) return;
+        var k=ts(it['14']) || fespParse(it['14']); if(!k) return;
+        var d=new Date(k); d.setHours(0,0,0,0);
+        var dias=Math.round((hoy-d)/86400000); if(dias<=4) return;
+        var rojo=dias>=7;
+        td.classList.add(rojo?'fespDemR':'fespDemA');
+        if(!String(it['15']==null?'':it['15']).trim()){
+          var sp=document.createElement('span'); sp.className='fespDemTxt'; sp.textContent=rojo?'MUY DEMORADO':'DEMORADO';
+          td.appendChild(sp);
+        }
+      });
+    }catch(e){ console.warn('[Filtros especiales · demorado]', e); }
+  }
+  B._fespMascara = fespMascaraInstalar;
+  (function(){
+    var n=0, iv=setInterval(function(){
+      var tb=document.getElementById('tbody'); if(!tb){ if(++n>120) clearInterval(iv); return; } clearInterval(iv);
+      if(!document.getElementById('fespDemCss')){ var st=document.createElement('style'); st.id='fespDemCss';
+        st.textContent='@keyframes fespDemA{0%,100%{background:#fff7c2}50%{background:#ffd60a}}'+
+          '@keyframes fespDemR{0%,100%{background:#ffe0e0}50%{background:#ff4d4d}}'+
+          '#tbody td.fespDemA{animation:fespDemA 1s ease-in-out infinite!important}'+
+          '#tbody td.fespDemR{animation:fespDemR 1s ease-in-out infinite!important}'+
+          '#tbody td.fespDemR .fespDemTxt{color:#7f0000}'+
+          '#tbody .fespDemTxt{font-weight:900;font-size:11px;letter-spacing:.04em;color:#5c4400;white-space:nowrap;pointer-events:none}';
+        document.head.appendChild(st); }
+      var pend=false;
+      new MutationObserver(function(){ if(pend) return; pend=true; setTimeout(function(){ pend=false; fespMascaraInstalar(); }, 30); }).observe(tb, { childList:true });
+    }, 1000);
+  })();
   var FESP_LISTA = [
     { t:'Fibras pendientes de instalar', ico:'🛜', fn:fespInstalar },
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
