@@ -4039,6 +4039,8 @@ var lastPicks = {};
      menú flotante con filtros ya preparados. También en los subpaneles (sin doble pausa).
      Abrir el menú es gratis; cada filtro pulsado cobra 0,019 € de Lucas IA.
      Modo ciego: no se ve qué ha seleccionado, solo se enciende LIMPIAR FILTROS.
+     0) «Fibras pendientes de instalar» (todos los paneles): con fibra y sin fecha
+        xx-xx-xxxx ni xx/xx/xxxx en Instalación (no apagados en gris).
      1) «Fibras con 3 meses que ya deberían estar pausadas»: limpia filtros y deja
         solo contratos con fibra, sin ❌/⏸️/⏸️⏸️, no apagados (gris) e instalados
         hasta hoy hace 3 meses (por FECHA DE INSTALACIÓN).
@@ -4065,6 +4067,10 @@ var lastPicks = {};
     var apg = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // contratos apagados (en gris) con la bombilla 💡
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
+      if(f.id==='instalar'){                                                                         // fibras pendientes de instalar
+        if(!tieneFibra(it)) return false;
+        return !instEsFecha(it['15']);                                                               // sin fecha (xx-xx-xxxx, xx/xx/xxxx); textos y vacíos sí salen
+      }
       var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
       if(f.id==='pausar0'){                                                                          // líneas extra pendientes de pausar a 0 €
         if(String(it['2']||'').toUpperCase().indexOf('SIMYO')<0) return false;                     // solo Simyo
@@ -4160,7 +4166,20 @@ var lastPicks = {};
     ov.querySelector('.fpqSi').onclick=function(ev){ ev.stopPropagation(); fin(true); };
     ov.querySelector('.fpqNo').onclick=function(ev){ ev.stopPropagation(); fin(false); };
   }
+  function fespInstalar(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'instalar', hasta:1 };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   var FESP_LISTA = [
+    { t:'Fibras pendientes de instalar', ico:'🛜', fn:fespInstalar },
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
     { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
     { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas },
