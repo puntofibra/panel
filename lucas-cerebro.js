@@ -4047,7 +4047,7 @@ var lastPicks = {};
      3) «Líneas con 6 meses que ya deberían estar de baja»: contratos SIN fibra con
         ⛔ líneas extra ≥1, sin ❌, no apagados (gris), con SOLICITUD hasta hoy hace 6 meses.
      4) «Líneas pendientes de pausar a 0€» (SOLO panel principal, nunca subpaneles):
-        ⛔ líneas extra ≥1, estado «-», 😓 o 🪙 (fuera 🤑 ❓ ⏸️ ⏸️⏸️ ❌), no apagados, con
+        solo Simyo, ⛔ líneas extra ≥1, estado «-», 😓 o 🪙 (fuera 🤑 ❓ ⏸️ ⏸️⏸️ ❌), no apagados, con
         SOLICITUD del mes natural de hace 2 meses hacia atrás; del 25 al 31 pregunta si
         mostrar también el mes anterior (solo con autorización de Manu).
      ===================================================================== */
@@ -4067,6 +4067,7 @@ var lastPicks = {};
       try{ if(apg && apg(it)) return false; }catch(e){}
       var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
       if(f.id==='pausar0'){                                                                          // líneas extra pendientes de pausar a 0 €
+        if(String(it['2']||'').toUpperCase().indexOf('SIMYO')<0) return false;                     // solo Simyo
         var lx0=parseFloat(String(it['18']==null?'':it['18']).trim().replace(',','.'));
         if(isNaN(lx0) || lx0<1) return false;
         var e0=st.replace(/\uFE0F/g,'').trim();
