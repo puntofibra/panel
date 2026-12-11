@@ -3429,9 +3429,8 @@ var lastPicks = {};
           '#pfAltOv .pfAltSecSub{font-size:12.5px;color:#64748b;margin:0 0 8px}'+
           '#pfAltOv .pfAltTablaWrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px}'+
           '#pfAltOv .pfAltTabla{width:100%;margin:0}'+
-          '#pfAltOv .pfAltTbody td{pointer-events:none}'+
           '#pfAltOv .pfAltThead th{pointer-events:none}'+
-          '#pfAltOv .pfAltTbody td:last-child{pointer-events:auto;text-align:center}'+
+          '#pfAltOv .pfAltTbody td:last-child{text-align:center}'+
           '#pfAltOv .pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
           '#pfAltOv .pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
           '#pfAltOv .pfAltCopiar{border:1px solid #16a34a;background:#f0fdf4;color:#166534;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background .15s,transform .1s}'+
@@ -3478,6 +3477,13 @@ var lastPicks = {};
       function montarTabla(suf, filas){
         var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
         var wrap=document.createElement('div'); wrap.className='pfAltTablaWrap';
+        // se puede pasar el ratón (etiquetas con el texto completo) y copiar con 📋, pero no editar ni abrir menús
+        ['click','dblclick','mousedown','mouseup','pointerdown','pointerup','touchstart','touchend','contextmenu','auxclick'].forEach(function(evn){
+          wrap.addEventListener(evn, function(ev){
+            var t=ev.target; if(t && t.closest && (t.closest('.pfAltCopiar') || t.closest('.copyBtn'))) return;
+            ev.stopPropagation(); if(evn==='click' || evn==='dblclick' || evn==='contextmenu' || evn==='auxclick') ev.preventDefault();
+          }, true);
+        });
         wrap.innerHTML='<table class="pfAltTabla '+(tabMain ? esc(tabMain.className) : '')+'"><thead><tr id="pfAltThead'+suf+'" class="pfAltThead"></tr></thead><tbody id="pfAltTbody'+suf+'" class="pfAltTbody"></tbody></table>';
         return { wrap:wrap, pintar:function(){
           buildTable('pfAltThead'+suf,'pfAltTbody'+suf, filas, false);
