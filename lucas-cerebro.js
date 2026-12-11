@@ -4046,6 +4046,10 @@ var lastPicks = {};
         (los ⏸️/⏸️⏸️ sí salen) e instalados hasta hoy hace 6 meses.
      3) «Líneas con 6 meses que ya deberían estar de baja»: contratos SIN fibra con
         ⛔ líneas extra ≥1, sin ❌, no apagados (gris), con SOLICITUD hasta hoy hace 6 meses.
+     4) «Líneas pendientes de pausar a 0€» (SOLO panel principal, nunca subpaneles):
+        ⛔ líneas extra ≥1, estado «-», 😓 o 🪙 (fuera 🤑 ❓ ⏸️ ⏸️⏸️ ❌), no apagados, con
+        SOLICITUD del mes natural de hace 2 meses hacia atrás; del 25 al 31 pregunta si
+        mostrar también el mes anterior (solo con autorización de Manu).
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4062,6 +4066,14 @@ var lastPicks = {};
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
       var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
+      if(f.id==='pausar0'){                                                                          // líneas extra pendientes de pausar a 0 €
+        var lx0=parseFloat(String(it['18']==null?'':it['18']).trim().replace(',','.'));
+        if(isNaN(lx0) || lx0<1) return false;
+        var e0=st.replace(/\uFE0F/g,'').trim();
+        if(!(e0==='' || e0==='-' || e0==='—' || e0.indexOf('\u{1F613}')>=0 || e0.indexOf('\u{1FA99}')>=0)) return false;   // solo «-», 😓, 🪙
+        if(e0.indexOf('\u{1F911}')>=0 || e0.indexOf('❓')>=0 || e0.indexOf('⏸')>=0) return false;                          // fuera 🤑 ❓ ⏸️ ⏸️⏸️
+        var k0=ts(it['14']) || fespParse(it['14']); return !!k0 && k0<f.antes;                                             // solicitud anterior al corte
+      }
       if(f.id==='lineas'){                                                                           // líneas: sin fibra y con ⛔ líneas extra
         if(tieneFibra(it)) return false;
         var lx=parseFloat(String(it['18']==null?'':it['18']).trim().replace(',','.'));
@@ -4119,10 +4131,39 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  function fespPonPausar0(conAnterior){
+    var n=new Date(), corte=new Date(n.getFullYear(), n.getMonth()-(conAnterior?0:1), 1);   // dic: sin permiso < 1 nov (oct hacia atrás); con permiso < 1 dic
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'pausar0', hasta:1, antes: corte.getTime() };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
+  function fespPausar0(){
+    fespCerrar();
+    var d=new Date().getDate();
+    if(d<25) return fespPonPausar0(false);
+    var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    var mesAnt=MESES[(new Date().getMonth()+11)%12];
+    var ov=document.createElement('div'); ov.id='fespPregunta';
+    ov.innerHTML='<div class="fpqCaja"><div class="fpqIco">🤑</div>'+
+      '<div class="fpqTit">Pregunta a Manu</div>'+
+      '<div class="fpqTxt">¿Te muestro también las líneas de <b>'+mesAnt+'</b>?<br><span>Solo te las mostraré con su autorización.</span></div>'+
+      '<div class="fpqBtns"><button type="button" class="fpqSi">Sí, muéstramelos</button><button type="button" class="fpqNo">No, no me los muestres</button></div></div>';
+    document.body.appendChild(ov);
+    var fin=function(si){ ov.classList.add('fpqFuera'); setTimeout(function(){ ov.remove(); }, 180); fespPonPausar0(si); };
+    ov.querySelector('.fpqSi').onclick=function(ev){ ev.stopPropagation(); fin(true); };
+    ov.querySelector('.fpqNo').onclick=function(ev){ ev.stopPropagation(); fin(false); };
+  }
   var FESP_LISTA = [
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
     { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
-    { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas }
+    { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas },
+    { t:'Líneas pendientes de pausar a 0€', ico:'🤑', fn:fespPausar0, soloAdmin:true }
     // aquí irán los próximos filtros especiales
   ];
   function fespAbrir(btn){
@@ -4130,6 +4171,7 @@ var lastPicks = {};
     var r=btn.getBoundingClientRect(), m=document.createElement('div'); m.id='fespMenu';
     m.innerHTML='<div class="fespTit">💡 Filtros especiales</div>';
     FESP_LISTA.forEach(function(f){
+      if(f.soloAdmin && window.PF_SUB) return;   // solo en el panel principal
       var o=document.createElement('button'); o.type='button'; o.className='fespOpt';
       o.innerHTML='<span class="fespIco">'+f.ico+'</span><span>'+f.t+'</span>';
       o.onclick=function(ev){ ev.stopPropagation();
@@ -4157,7 +4199,20 @@ var lastPicks = {};
           '#fespMenu .fespTit{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;padding:6px 10px 8px}'+
           '#fespMenu .fespOpt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #eef0f3;background:#fafafa;border-radius:10px;padding:10px 12px;margin:4px 0;font-weight:700;font-size:13px;color:#111;cursor:pointer;transition:background .15s,border-color .15s}'+
           '#fespMenu .fespOpt:hover{background:#fffbe6;border-color:#f5c400}'+
-          '#fespMenu .fespIco{font-size:16px}';
+          '#fespMenu .fespIco{font-size:16px}'+
+          '#fespPregunta{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;animation:fespIn .18s ease-out}'+
+          '#fespPregunta.fpqFuera{opacity:0;transition:opacity .18s}'+
+          '#fespPregunta .fpqCaja{background:#fff;border-radius:18px;padding:26px 28px 22px;max-width:420px;width:calc(100% - 40px);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.3);border:1px solid #f5c400;animation:fpqPop .25s cubic-bezier(.2,1.4,.4,1)}'+
+          '@keyframes fpqPop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}'+
+          '#fespPregunta .fpqIco{font-size:44px;line-height:1;filter:drop-shadow(0 0 10px rgba(255,214,0,.7))}'+
+          '#fespPregunta .fpqTit{font-weight:900;font-size:19px;color:#111;margin:10px 0 6px;letter-spacing:.02em}'+
+          '#fespPregunta .fpqTxt{font-size:14px;color:#374151;line-height:1.45}'+
+          '#fespPregunta .fpqTxt span{color:#6b7280;font-size:12.5px}'+
+          '#fespPregunta .fpqBtns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}'+
+          '#fespPregunta button{flex:1;min-width:150px;border-radius:12px;padding:11px 14px;font-weight:800;font-size:13.5px;cursor:pointer;border:1px solid transparent;transition:transform .12s,filter .12s}'+
+          '#fespPregunta button:hover{transform:translateY(-1px);filter:brightness(1.05)}'+
+          '#fespPregunta .fpqSi{background:#16a34a;color:#fff}'+
+          '#fespPregunta .fpqNo{background:#f3f4f6;color:#111;border-color:#e5e7eb}';
         document.head.appendChild(st); }
       var b=document.createElement('button'); b.type='button'; b.id='btnFiltrosEsp'; b.className=lim.className.replace(/\biaOn\b/g,'').trim();
       b.innerHTML='<span class="fespBombilla">💡</span><span class="fespRobot">🤖</span><span>FILTROS ESPECIALES</span>';
