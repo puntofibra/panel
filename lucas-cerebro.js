@@ -3359,6 +3359,88 @@ var lastPicks = {};
   }
   (function(){ var n=0, iv=setInterval(function(){ if(montarPersistencia() || ++n>300) clearInterval(iv); }, 1000); })();
 
+  /* =====================================================================
+     CREAR BORRADOR desde un contrato (botón derecho → «Crear borrador»):
+     si hay contratos ANTERIORES con la MISMA cuenta bancaria y la dirección igual
+     o parecida (≥85 %), pregunta si copiar este o uno alternativo y deja elegirlo.
+     Si no hay ninguno, copia este directamente (sin preguntar).
+     Lo llama el Apps Script: window.pfElegirOrigenBorrador(it) → contrato a copiar o null.
+     ===================================================================== */
+  function pfDirNorm(s){ return fold(String(s||'').replace(/\*{3}[^*]*\*{3}/g,' ')).replace(/[^a-z0-9ñ ]/g,' ').replace(/\s+/g,' ').trim(); }
+  function pfParecido(a,b){
+    a=pfDirNorm(a); b=pfDirNorm(b); if(!a || !b) return 0; if(a===b) return 1;
+    var n=a.length, m=b.length, prev=new Array(m+1), cur=new Array(m+1), i, j;
+    for(j=0;j<=m;j++) prev[j]=j;
+    for(i=1;i<=n;i++){ cur[0]=i; for(j=1;j<=m;j++){ cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a.charCodeAt(i-1)===b.charCodeAt(j-1)?0:1)); } var t=prev; prev=cur; cur=t; }
+    return 1 - prev[m]/Math.max(n,m);
+  }
+  function pfAlternativos(it){
+    var cta=alnum(it['24']); if(!cta || cta.length<8) return [];
+    var k0=ts(it['14']) || 0, dir=it['23'];
+    return contratos().filter(function(o){
+      if(o===it || (it.__row!=null && o.__row===it.__row)) return false;
+      if(alnum(o['24'])!==cta) return false;
+      var k=ts(o['14']) || 0; if(k0 && (!k || k>k0)) return false;          // solo anteriores
+      return pfParecido(dir, o['23']) >= 0.85;
+    }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
+  }
+  window.pfElegirOrigenBorrador = function(it){
+    return new Promise(function(resolve){
+      var alts=[]; try{ alts=pfAlternativos(it); }catch(e){ console.warn('[Borrador alternativo]', e); }
+      if(!alts.length) return resolve(it);                                     // nada parecido: copia este
+      if(!document.getElementById('pfAltCss')){ var st=document.createElement('style'); st.id='pfAltCss';
+        st.textContent='#pfAltOv{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;animation:pfAltIn .16s ease-out}'+
+          '@keyframes pfAltIn{from{opacity:0}to{opacity:1}}'+
+          '#pfAltOv .pfAltBox{background:#fff;border-radius:18px;padding:22px 22px 16px;width:min(640px,calc(100% - 32px));max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.3)}'+
+          '#pfAltOv h3{margin:0 0 2px;font-size:19px;font-weight:900;color:#0f172a}'+
+          '#pfAltOv .sub{margin:0 0 14px;font-size:13px;color:#64748b}'+
+          '#pfAltOv .pfAltLista{overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}'+
+          '#pfAltOv .pfAltOp{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #e2e8f0;background:#f8fafc;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:#0f172a;transition:background .15s,border-color .15s,transform .1s}'+
+          '#pfAltOv .pfAltOp:hover{background:#f0fdf4;border-color:#16a34a;transform:translateY(-1px)}'+
+          '#pfAltOv .pfAltOp .i{font-size:22px}'+
+          '#pfAltOv .pfAltOp b{display:block;font-size:14px}'+
+          '#pfAltOv .pfAltOp small{display:block;font-size:12px;color:#64748b;margin-top:2px}'+
+          '#pfAltOv .pfAltOp .pc{margin-left:auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#dcfce7;color:#166534;white-space:nowrap}'+
+          '#pfAltOv .pfAltPie{display:flex;justify-content:space-between;gap:8px;margin-top:14px}'+
+          '#pfAltOv .pfAltBtn{border:1px solid #e2e8f0;background:#f1f5f9;border-radius:12px;padding:9px 16px;font-weight:800;cursor:pointer;font:inherit;font-weight:800}';
+        document.head.appendChild(st); }
+      var ov=document.createElement('div'); ov.id='pfAltOv'; ov.innerHTML='<div class="pfAltBox"></div>'; document.body.appendChild(ov);
+      var box=ov.firstChild, hecho=false;
+      function fin(v){ if(hecho) return; hecho=true; document.removeEventListener('keydown', tecla, true); ov.remove(); resolve(v); }
+      function tecla(e){ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); fin(null); } }
+      document.addEventListener('keydown', tecla, true);
+      ov.addEventListener('mousedown', function(e){ if(e.target===ov) fin(null); });
+      function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+      function resumen(o){
+        var k=ts(o['14']), f=k ? fmtD(new Date(k)) : 'sin fecha';
+        return '<b>'+esc(titleCase(String(o['21']||'').trim())||'Sin nombre')+' · '+esc(o['2']?compName(o['2']):'')+'</b>'+
+          '<small>Solicitud '+esc(f)+' · '+esc(String(o['23']||'').replace(/\*{3}[^*]*\*{3}/g,'').trim()||'sin dirección')+'</small>';
+      }
+      function paso1(){
+        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Hay '+alts.length+' '+(alts.length===1?'contrato anterior':'contratos anteriores')+' con la misma cuenta y la misma dirección.</p>'+
+          '<div class="pfAltLista">'+
+          '<button type="button" class="pfAltOp" data-a="este"><span class="i">📝</span><span><b>Copiar este contrato</b><small>'+esc(titleCase(String(it['21']||'').trim()))+'</small></span></button>'+
+          '<button type="button" class="pfAltOp" data-a="alt"><span class="i">🔁</span><span><b>Copiar uno alternativo</b><small>Elegir entre los contratos anteriores parecidos</small></span><span class="pc">'+alts.length+'</span></button>'+
+          '</div><div class="pfAltPie"><span></span><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
+      }
+      function paso2(){
+        box.innerHTML='<h3>Elige el contrato a copiar</h3><p class="sub">Misma cuenta bancaria y dirección igual o parecida.</p><div class="pfAltLista">'+
+          alts.map(function(o,i){ var pc=Math.round(pfParecido(it['23'],o['23'])*100); return '<button type="button" class="pfAltOp" data-i="'+i+'"><span class="i">📄</span><span>'+resumen(o)+'</span><span class="pc">'+pc+' %</span></button>'; }).join('')+
+          '</div><div class="pfAltPie"><button type="button" class="pfAltBtn" data-a="atras">← Atrás</button><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
+      }
+      box.addEventListener('click', function(e){
+        var b=e.target.closest('button'); if(!b) return;
+        var a=b.getAttribute('data-a'), i=b.getAttribute('data-i');
+        if(i!=null) return fin(alts[+i]);
+        if(a==='este') return fin(it);
+        if(a==='alt') return paso2();
+        if(a==='atras') return paso1();
+        if(a==='x') return fin(null);
+      });
+      paso1();
+    });
+  };
+
   /* Botón «-» del buscador: muestra los contratos SIN ESTADO en 🚥 (ni ❌ ⏸️ ⏸️⏸️ ❓ 🤑 🪙 😓).
      Sustituye al filtro original (que buscaba un «-» escrito en la columna ℹ️). Con OMITIR, al revés. */
   B._guion = 0;
