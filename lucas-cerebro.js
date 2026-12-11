@@ -3409,6 +3409,7 @@ var lastPicks = {};
           '#pfAltOv #pfAltTbody td{pointer-events:none}'+
           '#pfAltOv #pfAltThead th{pointer-events:none;position:sticky;top:0;z-index:1}'+
           '#pfAltOv #pfAltTbody td:last-child{pointer-events:auto;text-align:center}'+
+          '#pfAltOv #pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
           '#pfAltOv #pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
           '#pfAltOv .pfAltCopiar{border:1px solid #16a34a;background:#f0fdf4;color:#166534;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background .15s,transform .1s}'+
           '#pfAltOv .pfAltCopiar:hover{background:#16a34a;color:#fff;transform:translateY(-1px)}'+
@@ -3461,6 +3462,11 @@ var lastPicks = {};
         var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
         var trs=box.querySelectorAll('#pfAltTbody > tr'); if(!trs.length) return false;
         var ths=box.querySelectorAll('#pfAltThead > th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
+        // fuera NOTAS y CUENTA (para que se vea bien la calle)
+        var quitar=[]; ths.forEach(function(th, i){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx)) quitar.push(i); });
+        quitar.sort(function(x,y){ return y-x; }).forEach(function(i){
+          box.querySelectorAll('#pfAltTabla tr').forEach(function(tr){ var c=tr.children[i]; if(c) c.remove(); });
+        });
         trs.forEach(function(tr, idx){
           var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
           var td=tds[tds.length-1]; td.innerHTML='';
@@ -3468,6 +3474,8 @@ var lastPicks = {};
           bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fin(o); }, true);
           td.appendChild(bt);
           if(o===it) tr.classList.add('pfAltEste');
+          var tdDir=tr.querySelector('td[data-id="23"]');                       // la dirección entera, sin recortar
+          if(tdDir){ var dtx=String(o['23']||'').trim(); tdDir.innerHTML=''; tdDir.className=(tdDir.className||'')+' pfAltDir'; tdDir.textContent=dtx||'—'; }
         });
         return true;
       }
