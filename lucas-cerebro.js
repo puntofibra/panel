@@ -4224,10 +4224,10 @@ var lastPicks = {};
   })();
   var FESP_LISTA = [
     { t:'Fibras pendientes de instalar', ico:'🛜', fn:fespInstalar },
+    { t:'Líneas pendientes de pausar a 0€', ico:'🤑', fn:fespPausar0, soloAdmin:true },
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
     { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
-    { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas },
-    { t:'Líneas pendientes de pausar a 0€', ico:'🤑', fn:fespPausar0, soloAdmin:true }
+    { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas }
     // aquí irán los próximos filtros especiales
   ];
   function fespAbrir(btn){
