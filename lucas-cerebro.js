@@ -3384,9 +3384,19 @@ var lastPicks = {};
       return pfParecido(dir, o['23']) >= 0.85;
     }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
   }
+  function pfOtrasAlternativas(it, ya){
+    var k0=ts(it['14']) || 0, dir=it['23'], fuera={}; (ya||[]).forEach(function(o){ fuera[String(o.__row)]=1; });
+    if(!pfDirNorm(dir)) return [];
+    return contratos().filter(function(o){
+      if(o===it || (it.__row!=null && o.__row===it.__row) || fuera[String(o.__row)]) return false;
+      var k=ts(o['14']) || 0; if(k0 && (!k || k>k0)) return false;          // solo anteriores
+      return pfParecido(dir, o['23']) >= 0.75;                               // dirección ≥75 %, cualquier cuenta
+    }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
+  }
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
       var alts=[]; try{ alts=pfAlternativos(it); }catch(e){ console.warn('[Borrador alternativo]', e); }
+      var otras=[]; try{ otras=pfOtrasAlternativas(it, alts); }catch(e){ console.warn('[Borrador alternativo]', e); }
       // aunque no haya alternativos, se enseña la tabla con solo este contrato para confirmar con «Copiar este»
       if(!document.getElementById('pfAltCss')){ var st=document.createElement('style'); st.id='pfAltCss';
         st.textContent='#pfAltOv{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;animation:pfAltIn .16s ease-out}'+
@@ -3404,13 +3414,18 @@ var lastPicks = {};
           '#pfAltOv .pfAltOp .pc{margin-left:auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#dcfce7;color:#166534;white-space:nowrap}'+
           '#pfAltOv .pfAltPie{display:flex;justify-content:space-between;gap:8px;margin-top:14px}'+
           '#pfAltOv .pfAltBox.pfAltAncho{width:min(1700px,calc(100% - 24px))}'+
-          '#pfAltOv .pfAltTablaWrap{overflow:auto;border:1px solid #e2e8f0;border-radius:14px;max-height:62vh}'+
-          '#pfAltOv #pfAltTabla{width:100%;margin:0}'+
-          '#pfAltOv #pfAltTbody td{pointer-events:none}'+
-          '#pfAltOv #pfAltThead th{pointer-events:none;position:sticky;top:0;z-index:1}'+
-          '#pfAltOv #pfAltTbody td:last-child{pointer-events:auto;text-align:center}'+
-          '#pfAltOv #pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
-          '#pfAltOv #pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
+          '#pfAltOv .pfAltScroll{overflow:auto;max-height:68vh;padding-right:2px}'+
+          '#pfAltOv .pfAltSec2{margin-top:18px;padding-top:16px;border-top:2px dashed #cbd5e1}'+
+          '#pfAltOv .pfAltSecTit{font-weight:900;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:#0f172a;margin:0 0 2px}'+
+          '#pfAltOv .pfAltSec2 .pfAltSecTit{color:#475569}'+
+          '#pfAltOv .pfAltSecSub{font-size:12.5px;color:#64748b;margin:0 0 8px}'+
+          '#pfAltOv .pfAltTablaWrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px}'+
+          '#pfAltOv .pfAltTabla{width:100%;margin:0}'+
+          '#pfAltOv .pfAltTbody td{pointer-events:none}'+
+          '#pfAltOv .pfAltThead th{pointer-events:none}'+
+          '#pfAltOv .pfAltTbody td:last-child{pointer-events:auto;text-align:center}'+
+          '#pfAltOv .pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
+          '#pfAltOv .pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
           '#pfAltOv .pfAltCopiar{border:1px solid #16a34a;background:#f0fdf4;color:#166534;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background .15s,transform .1s}'+
           '#pfAltOv .pfAltCopiar:hover{background:#16a34a;color:#fff;transform:translateY(-1px)}'+
           '#pfAltOv .pfAltBtn{border:1px solid #e2e8f0;background:#f1f5f9;border-radius:12px;padding:9px 16px;font-weight:800;cursor:pointer;font:inherit;font-weight:800}';
@@ -3449,34 +3464,48 @@ var lastPicks = {};
         if(a==='atras') return paso1();
         if(a==='x') return fin(null);
       });
-      // vista en TABLA, igual que la de Contratos: este contrato + los alternativos, con «Copiar este» en Acciones
+      // vista en TABLAS, igual que la de Contratos, con «Copiar este» en Acciones:
+      //  1) «Alternativas más probables»: este contrato + anteriores con la misma cuenta y dirección ≥85 %
+      //  2) «Otras posibles alternativas»: anteriores con dirección ≥75 %, sin importar la cuenta
+      function montarTabla(suf, filas){
+        var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
+        var wrap=document.createElement('div'); wrap.className='pfAltTablaWrap';
+        wrap.innerHTML='<table class="pfAltTabla '+(tabMain ? esc(tabMain.className) : '')+'"><thead><tr id="pfAltThead'+suf+'" class="pfAltThead"></tr></thead><tbody id="pfAltTbody'+suf+'" class="pfAltTbody"></tbody></table>';
+        return { wrap:wrap, pintar:function(){
+          buildTable('pfAltThead'+suf,'pfAltTbody'+suf, filas, false);
+          var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
+          var trs=wrap.querySelectorAll('tbody > tr'); if(!trs.length) throw new Error('sin filas');
+          var ths=wrap.querySelectorAll('thead th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
+          var quitar=[]; ths.forEach(function(th, k){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx) || th.textContent.indexOf('⚠')>=0) quitar.push(k); });   // fuera NOTAS, CUENTA y ⚠️
+          quitar.sort(function(x,y){ return y-x; }).forEach(function(k){ wrap.querySelectorAll('tr').forEach(function(tr){ var c=tr.children[k]; if(c) c.remove(); }); });
+          trs.forEach(function(tr, idx){
+            var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
+            var td=tds[tds.length-1]; td.innerHTML='';
+            var bt=document.createElement('button'); bt.type='button'; bt.className='pfAltCopiar'; bt.textContent='📝 Copiar este';
+            bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fin(o); }, true);
+            td.appendChild(bt);
+            if(o===it) tr.classList.add('pfAltEste');
+            var tdDir=tr.querySelector('td[data-id="23"]');                     // la dirección entera, sin recortar
+            if(tdDir){ var dtx=String(o['23']||'').trim(); tdDir.innerHTML=''; tdDir.className=(tdDir.className||'')+' pfAltDir'; tdDir.textContent=dtx||'—'; }
+          });
+        } };
+      }
       function vistaTabla(){
         if(typeof buildTable!=='function') return false;
-        var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
-        var filas=[it].concat(alts);
         box.classList.add('pfAltAncho');
-        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">'+(alts.length ? 'Este contrato y los anteriores con la misma cuenta bancaria y la misma dirección (o parecida).' : 'No hay contratos anteriores con la misma cuenta y la misma dirección.')+'</p>'+
-          '<div class="pfAltTablaWrap"><table class="'+(tabMain ? esc(tabMain.className) : '')+'" id="pfAltTabla"><thead><tr id="pfAltThead"></tr></thead><tbody id="pfAltTbody"></tbody></table></div>'+
+        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Elige con «Copiar este» el contrato que quieres pasar a borradores.</p><div class="pfAltScroll"></div>'+
           '<div class="pfAltPie"><span></span><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
-        try{ buildTable('pfAltThead','pfAltTbody', filas, false); }catch(e){ console.warn('[Borrador alternativo] tabla', e); return false; }
-        var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
-        var trs=box.querySelectorAll('#pfAltTbody > tr'); if(!trs.length) return false;
-        var ths=box.querySelectorAll('#pfAltThead > th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
-        // fuera NOTAS, CUENTA y ⚠️ (para que se vea bien la calle)
-        var quitar=[]; ths.forEach(function(th, i){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx) || th.textContent.indexOf('⚠')>=0) quitar.push(i); });
-        quitar.sort(function(x,y){ return y-x; }).forEach(function(i){
-          box.querySelectorAll('#pfAltTabla tr').forEach(function(tr){ var c=tr.children[i]; if(c) c.remove(); });
-        });
-        trs.forEach(function(tr, idx){
-          var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
-          var td=tds[tds.length-1]; td.innerHTML='';
-          var bt=document.createElement('button'); bt.type='button'; bt.className='pfAltCopiar'; bt.textContent='📝 Copiar este';
-          bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fin(o); }, true);
-          td.appendChild(bt);
-          if(o===it) tr.classList.add('pfAltEste');
-          var tdDir=tr.querySelector('td[data-id="23"]');                       // la dirección entera, sin recortar
-          if(tdDir){ var dtx=String(o['23']||'').trim(); tdDir.innerHTML=''; tdDir.className=(tdDir.className||'')+' pfAltDir'; tdDir.textContent=dtx||'—'; }
-        });
+        var sc=box.querySelector('.pfAltScroll');
+        try{
+          var t1=document.createElement('div'); t1.className='pfAltSec';
+          t1.innerHTML='<div class="pfAltSecTit">⭐ Alternativas más probables</div><div class="pfAltSecSub">'+(alts.length ? 'Este contrato y los anteriores con la misma cuenta bancaria y la misma dirección (o parecida).' : 'Este contrato. No hay anteriores con la misma cuenta y la misma dirección.')+'</div>';
+          var tb1=montarTabla('1', [it].concat(alts)); t1.appendChild(tb1.wrap); sc.appendChild(t1); tb1.pintar();
+          if(otras.length){
+            var t2=document.createElement('div'); t2.className='pfAltSec pfAltSec2';
+            t2.innerHTML='<div class="pfAltSecTit">🔎 Otras posibles alternativas</div><div class="pfAltSecSub">Anteriores con una dirección parecida, aunque la cuenta bancaria sea distinta.</div>';
+            var tb2=montarTabla('2', otras); t2.appendChild(tb2.wrap); sc.appendChild(t2); tb2.pintar();
+          }
+        }catch(e){ console.warn('[Borrador alternativo] tabla', e); return false; }
         return true;
       }
       if(!vistaTabla()){ if(alts.length) paso1(); else { fin(it); } }
