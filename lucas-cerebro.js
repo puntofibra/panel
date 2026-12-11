@@ -4044,6 +4044,8 @@ var lastPicks = {};
         hasta hoy hace 3 meses (por FECHA DE INSTALACIÓN).
      2) «Fibra con 6 meses que ya deberían estar de baja»: igual, pero solo omite ❌
         (los ⏸️/⏸️⏸️ sí salen) e instalados hasta hoy hace 6 meses.
+     3) «Líneas con 6 meses que ya deberían estar de baja»: contratos SIN fibra con
+        ⛔ líneas extra ≥1, sin ❌, no apagados (gris), con SOLICITUD hasta hoy hace 6 meses.
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4060,6 +4062,12 @@ var lastPicks = {};
     return list.filter(function(it){
       try{ if(apg && apg(it)) return false; }catch(e){}
       var st=String(it['44']||''); if(st.indexOf('❌')>=0) return false;                         // fuera ❌ (siempre)
+      if(f.id==='lineas'){                                                                           // líneas: sin fibra y con ⛔ líneas extra
+        if(tieneFibra(it)) return false;
+        var lx=parseFloat(String(it['18']==null?'':it['18']).trim().replace(',','.'));
+        if(isNaN(lx) || lx<1) return false;
+        var ks=ts(it['14']) || fespParse(it['14']); return !!ks && ks<=f.hasta;                                      // solicitud de hace 6 meses o más
+      }
       if(f.id!=='baja' && st.indexOf('⏸')>=0) return false;                                         // pausadas: fuera también ⏸️ y ⏸️⏸️
       if(!tieneFibra(it)) return false;                                                              // solo con fibra (1 o más)
       var t=String(it['15']||'').trim();
@@ -4099,9 +4107,22 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  function fespLineas(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'lineas', hasta: fespHaceMeses(6).getTime() };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   var FESP_LISTA = [
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
-    { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja }
+    { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
+    { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas }
     // aquí irán los próximos filtros especiales
   ];
   function fespAbrir(btn){
