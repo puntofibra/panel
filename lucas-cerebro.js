@@ -3387,7 +3387,7 @@ var lastPicks = {};
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
       var alts=[]; try{ alts=pfAlternativos(it); }catch(e){ console.warn('[Borrador alternativo]', e); }
-      if(!alts.length) return resolve(it);                                     // nada parecido: copia este
+      // aunque no haya alternativos, se enseña la tabla con solo este contrato para confirmar con «Copiar este»
       if(!document.getElementById('pfAltCss')){ var st=document.createElement('style'); st.id='pfAltCss';
         st.textContent='#pfAltOv{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;animation:pfAltIn .16s ease-out}'+
           '@keyframes pfAltIn{from{opacity:0}to{opacity:1}}'+
@@ -3455,7 +3455,7 @@ var lastPicks = {};
         var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
         var filas=[it].concat(alts);
         box.classList.add('pfAltAncho');
-        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Este contrato y los anteriores con la misma cuenta bancaria y la misma dirección (o parecida).</p>'+
+        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">'+(alts.length ? 'Este contrato y los anteriores con la misma cuenta bancaria y la misma dirección (o parecida).' : 'No hay contratos anteriores con la misma cuenta y la misma dirección.')+'</p>'+
           '<div class="pfAltTablaWrap"><table class="'+(tabMain ? esc(tabMain.className) : '')+'" id="pfAltTabla"><thead><tr id="pfAltThead"></tr></thead><tbody id="pfAltTbody"></tbody></table></div>'+
           '<div class="pfAltPie"><span></span><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
         try{ buildTable('pfAltThead','pfAltTbody', filas, false); }catch(e){ console.warn('[Borrador alternativo] tabla', e); return false; }
@@ -3479,7 +3479,7 @@ var lastPicks = {};
         });
         return true;
       }
-      if(!vistaTabla()) paso1();
+      if(!vistaTabla()){ if(alts.length) paso1(); else { fin(it); } }
     });
   };
 
