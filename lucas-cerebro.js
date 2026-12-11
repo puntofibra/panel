@@ -3462,8 +3462,8 @@ var lastPicks = {};
         var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
         var trs=box.querySelectorAll('#pfAltTbody > tr'); if(!trs.length) return false;
         var ths=box.querySelectorAll('#pfAltThead > th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
-        // fuera NOTAS y CUENTA (para que se vea bien la calle)
-        var quitar=[]; ths.forEach(function(th, i){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx)) quitar.push(i); });
+        // fuera NOTAS, CUENTA y ⚠️ (para que se vea bien la calle)
+        var quitar=[]; ths.forEach(function(th, i){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx) || th.textContent.indexOf('⚠')>=0) quitar.push(i); });
         quitar.sort(function(x,y){ return y-x; }).forEach(function(i){
           box.querySelectorAll('#pfAltTabla tr').forEach(function(tr){ var c=tr.children[i]; if(c) c.remove(); });
         });
