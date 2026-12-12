@@ -3398,7 +3398,8 @@ var lastPicks = {};
     return porDir.sort(ord).concat(porCta.sort(ord));
   }
 
-  /* CALLE MALA (col. 60, solo panel principal): la dirección lleva un «*» delante.
+  /* CALLE MALA: ya NO se pone «*» delante de la dirección (Manu lo quitó el 12-12-2026).
+     Este bloque solo limpia los «*» que se pusieron (menos «***…***»). Antes:
      Al marcar la casilla (en la ficha o en el campo suelto) y con los ya marcados, se añade el «*»
      a la dirección (col. 23) del contrato o borrador, en silencio; al desmarcarla se quita
      (menos los que empiezan por «***…***»). Revisa cada 15 s y al cargar. */
@@ -3410,8 +3411,7 @@ var lastPicks = {};
       trabajando=true;
       var it=cola.shift(), row=it.__row, dir=String(it['23']==null?'':it['23']).trim();
       var nueva=null;
-      if(on(it['60'])){ if(dir && dir.charAt(0)!=='*') nueva='*'+dir; }                       // marcada: poner «*»
-      else if(dir.charAt(0)==='*' && dir.slice(0,3)!=='***') nueva=dir.replace(/^\*\s*/,'');   // desmarcada: quitar «*»
+      if(dir.charAt(0)==='*' && dir.slice(0,3)!=='***') nueva=dir.replace(/^\*\s*/,'');   // ya no se usa el «*» de CALLE MALA: se quita
       if(nueva===null){ delete enCurso[row]; return setTimeout(siguiente, 50); }
       var uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
       try{
@@ -3439,8 +3439,7 @@ var lastPicks = {};
         lista.forEach(function(it){
           if(!it || it.__row==null || enCurso[it.__row]) return;
           var dir=String(it['23']==null?'':it['23']).trim(); if(!dir) return;
-          var poner=on(it['60']) && dir.charAt(0)!=='*', quitar=!on(it['60']) && dir.charAt(0)==='*' && dir.slice(0,3)!=='***';
-          if(!poner && !quitar) return;
+          if(!(dir.charAt(0)==='*' && dir.slice(0,3)!=='***')) return;
           enCurso[it.__row]=1; cola.push(it);
         });
         if(cola.length && !trabajando) siguiente();
