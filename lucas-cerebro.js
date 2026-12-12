@@ -3445,7 +3445,7 @@ var lastPicks = {};
         if(cola.length && !trabajando) siguiente();
       }catch(e){ console.warn('[Calle mala *]', e); }
     }
-    setTimeout(revisar, 20000); setInterval(revisar, 15000);
+    setTimeout(revisar, 20000);   // una sola pasada por carga (ya no se crean «*» nuevos); antes cada 15 s
   })();
 
   /* Fila marcada en AZUL (rowPicked) en Contratos y Borradores: se recuerda al cambiar de sección
