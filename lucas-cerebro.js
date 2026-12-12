@@ -3385,14 +3385,19 @@ var lastPicks = {};
     }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
   }
   function pfOtrasAlternativas(it, ya){
-    var k0=ts(it['14']) || 0, dir=it['23'], fuera={}; (ya||[]).forEach(function(o){ fuera[String(o.__row)]=1; });
-    if(!pfDirNorm(dir)) return [];
-    return contratos().filter(function(o){
-      if(o===it || (it.__row!=null && o.__row===it.__row) || fuera[String(o.__row)]) return false;
-      var k=ts(o['14']) || 0; if(k0 && (!k || k>k0)) return false;          // solo anteriores
-      return pfParecido(dir, o['23']) >= 0.85;                               // dirección ≥85 %, cualquier cuenta
-    }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
+    var k0=ts(it['14']) || 0, dir=it['23'], cta=alnum(it['24']), fuera={}; (ya||[]).forEach(function(o){ fuera[String(o.__row)]=1; });
+    var hayDir=!!pfDirNorm(dir), hayCta=!!(cta && cta.length>=8);
+    var porDir=[], porCta=[];
+    contratos().forEach(function(o){
+      if(o===it || (it.__row!=null && o.__row===it.__row) || fuera[String(o.__row)]) return;
+      var k=ts(o['14']) || 0; if(k0 && (!k || k>k0)) return;                 // solo anteriores
+      if(hayDir && pfParecido(dir, o['23']) >= 0.85) porDir.push(o);          // 1º: dirección ≥85 %, cualquier cuenta
+      else if(hayCta && alnum(o['24'])===cta) porCta.push(o);                 // 2º (al final): misma cuenta, otra dirección
+    });
+    var ord=function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); };
+    return porDir.sort(ord).concat(porCta.sort(ord));
   }
+
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
       // deja marcada en azul la fila del contrato pulsado (como al hacer clic), para recordar con cuál estaba
@@ -3516,7 +3521,7 @@ var lastPicks = {};
           var tb1=montarTabla('1', [it].concat(alts)); t1.appendChild(tb1.wrap); sc.appendChild(t1); tb1.pintar();
           if(otras.length){
             var t2=document.createElement('div'); t2.className='pfAltSec pfAltSec2';
-            t2.innerHTML='<div class="pfAltSecTit">🔎 Otras posibles alternativas</div><div class="pfAltSecSub">Anteriores con una dirección parecida, aunque la cuenta bancaria sea distinta.</div>';
+            t2.innerHTML='<div class="pfAltSecTit">🔎 Otras posibles alternativas</div><div class="pfAltSecSub">Anteriores con una dirección parecida (aunque la cuenta sea distinta) y, al final, los de la misma cuenta con otra dirección.</div>';
             var tb2=montarTabla('2', otras); t2.appendChild(tb2.wrap); sc.appendChild(t2); tb2.pintar();
           }
         }catch(e){ console.warn('[Borrador alternativo] tabla', e); return false; }
