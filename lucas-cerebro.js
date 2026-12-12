@@ -3483,10 +3483,13 @@ var lastPicks = {};
      «Crear borrador» copia directamente; «con IA» saca el listado de alternativas y cobra 1,9 cént. de Lucas. */
   window.__pfBorradorIA = false;
   (function(){
-    var menuIt=null;   // contrato sobre el que se hizo botón derecho
+    var menuIt=null, menuBorr=false;   // contrato (o borrador) sobre el que se hizo botón derecho
     document.addEventListener('contextmenu', function(ev){
-      try{ var tr=ev.target && ev.target.closest ? ev.target.closest('#tbody tr[data-row]') : null; menuIt=null;
-        if(tr){ var r=tr.getAttribute('data-row'); menuIt=contratos().filter(function(o){ return String(o.__row)===r; })[0] || null; } }catch(e){ menuIt=null; }
+      try{ menuIt=null; menuBorr=false;
+        var tr=ev.target && ev.target.closest ? ev.target.closest('#tbody tr[data-row], #tbodyB tr[data-row]') : null;
+        if(tr){ var r=tr.getAttribute('data-row'); menuBorr = tr.parentElement && tr.parentElement.id==='tbodyB';
+          var base = menuBorr ? ((typeof BORRADORES!=='undefined' && BORRADORES) ? BORRADORES : []) : contratos();
+          menuIt=base.filter(function(o){ return String(o.__row)===r; })[0] || null; } }catch(e){ menuIt=null; }
     }, true);
     function inyectar(){
       document.querySelectorAll('.pfMenuOp[data-a="borrador"]:not([data-pfia]):not([data-pfia-hecho])').forEach(function(b){
@@ -3500,25 +3503,36 @@ var lastPicks = {};
         var tb=c.querySelector('b'); if(tb) tb.textContent='Crear borrador con IA';
         var sm=c.querySelector('small'); if(sm) sm.textContent='Busca contratos alternativos para copiar y eliges cuál';
         b.parentNode.insertBefore(c, b.nextSibling);
+        // en BORRADORES, con fibra y «FALTAN DATOS»: «Cambiar por alternativo» (🤖) debajo de «con IA»
+        if(menuBorr && menuIt && String(menuIt['2']||'').toUpperCase().indexOf('FALTAN DATOS')>=0){
+          var c2=b.cloneNode(true); c2.removeAttribute('data-pfia-hecho'); c2.setAttribute('data-pfia','1'); c2.setAttribute('data-pfcambiar','1');
+          var ic2=c2.querySelector('.i'); if(ic2) ic2.textContent='🤖';
+          var tb2=c2.querySelector('b'); if(tb2) tb2.textContent='Cambiar por alternativo';
+          var sm2=c2.querySelector('small'); if(sm2) sm2.textContent='Sustituye este borrador por el contrato que elijas';
+          c.parentNode.insertBefore(c2, c.nextSibling);
+        }
       });
     }
     try{ new MutationObserver(function(){ if(document.querySelector('.pfMenuOp[data-a="borrador"]:not([data-pfia]):not([data-pfia-hecho])')) inyectar(); }).observe(document.body, { childList:true, subtree:true }); }catch(e){}
     document.addEventListener('click', function(ev){
       var op=ev.target && ev.target.closest ? ev.target.closest('.pfMenuOp') : null; if(!op) return;
       window.__pfBorradorIA = op.getAttribute('data-pfia')==='1';
+      window.__pfCambiarAlt = op.getAttribute('data-pfcambiar')==='1';
     }, true);
   })();
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
       // deja marcada en azul la fila del contrato pulsado (como al hacer clic), para recordar con cuál estaba
+      var esBorr=false; try{ esBorr=(typeof BORRADORES!=='undefined' && BORRADORES || []).indexOf(it)>=0; }catch(e){}
       try{
-        var tbM=document.getElementById('tbody');
+        var tbM=document.getElementById(esBorr ? 'tbodyB' : 'tbody');
         if(tbM && it && it.__row!=null){
           var trM=tbM.querySelector('tr[data-row="'+String(it.__row).replace(/"/g,'')+'"]');
           if(trM){ tbM.querySelectorAll('tr.rowPicked').forEach(function(x){ x.classList.remove('rowPicked'); }); trM.classList.add('rowPicked'); try{ B._pickLeer(); }catch(e){} }
         }
       }catch(e){}
       var conIA=!!window.__pfBorradorIA; window.__pfBorradorIA=false;
+      var cambiar=!!window.__pfCambiarAlt && esBorr; window.__pfCambiarAlt=false;   // «Cambiar por alternativo» (solo borradores)
       if(!conIA) return resolve(it);                                          // «Crear borrador» normal: copia este directamente
       if(SALDO!=null && SALDO<COSTE){ try{ sinSaldo(function(){}); }catch(e){} return resolve(null); }   // sin saldo de Lucas no funciona
       try{ saldoConsumir(COSTE); }catch(e){}                                  // «con IA» cuesta 1,9 cént.
@@ -3561,6 +3575,25 @@ var lastPicks = {};
       var ov=document.createElement('div'); ov.id='pfAltOv'; ov.innerHTML='<div class="pfAltBox"></div>'; document.body.appendChild(ov);
       var box=ov.firstChild, hecho=false;
       function fin(v){ if(hecho) return; hecho=true; document.removeEventListener('keydown', tecla, true); ov.remove(); resolve(v); }
+      // sustituye los datos del borrador «it» por los del contrato «o» (mismos campos que al copiar a borrador)
+      function cambiarPor(o){
+        try{
+          var patch={}, VACIAR={'15':1,'44':1,'45':1,'1':1}, SALTAR={'2':1,'14':1,'32':1,'46':1};
+          (typeof IDS!=='undefined' && IDS ? IDS : []).forEach(function(fid){
+            fid=String(fid); if(SALTAR[fid]) return;
+            patch[fid] = VACIAR[fid] ? '' : String(o[fid]==null ? '' : o[fid]);
+          });
+          var uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(it.__row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
+          try{ showLoader('Cambiando borrador…', 'Poniendo el contrato elegido'); }catch(e){}
+          google.script.run
+            .withSuccessHandler(function(r){ try{ hideLoader(); }catch(e){}
+              if(!r || !r.ok){ try{ toast('err','Error', (r && r.error) || 'No se pudo cambiar el borrador'); }catch(e){} return; }
+              try{ toast('ok','Borrador cambiado','Ahora tiene los datos del contrato elegido'); }catch(e){}
+              try{ loadBorradores(); }catch(e){} })
+            .withFailureHandler(function(err){ try{ hideLoader(); toast('err','Error', (err && err.message) || String(err)); }catch(e){} })
+            .apiUpdateContrato(it.__row, patch, uid);
+        }catch(e){ console.warn('[Cambiar por alternativo]', e); }
+      }
       function tecla(e){ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); fin(null); } }
       document.addEventListener('keydown', tecla, true);
       ov.addEventListener('mousedown', function(e){ if(e.target===ov) fin(null); });
@@ -3616,9 +3649,12 @@ var lastPicks = {};
           trs.forEach(function(tr, idx){
             var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
             var td=tds[tds.length-1]; td.innerHTML='';
-            var bt=document.createElement('button'); bt.type='button'; bt.className='pfAltCopiar'; bt.textContent='📝 Copiar este';
-            bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fin(o); }, true);
-            td.appendChild(bt);
+            if(cambiar && o===it){ td.innerHTML='<span style="font-size:11.5px;font-weight:800;color:#64748b">Borrador actual</span>'; }
+            else {
+              var bt=document.createElement('button'); bt.type='button'; bt.className='pfAltCopiar'; bt.textContent=cambiar ? '🔁 Cambiar por este' : '📝 Copiar este';
+              bt.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); if(cambiar){ cambiarPor(o); fin(null); } else fin(o); }, true);
+              td.appendChild(bt);
+            }
             if(o===it) tr.classList.add('pfAltEste');
             var tdDir=tr.querySelector('td[data-id="23"]');                     // la dirección entera, sin recortar
             if(tdDir){                                                           // conserva la cápsula (y el negro/amarillo de CALLE MALA), con el texto entero
@@ -3633,7 +3669,8 @@ var lastPicks = {};
       function vistaTabla(){
         if(typeof buildTable!=='function') return false;
         box.classList.add('pfAltAncho');
-        box.innerHTML='<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Elige con «Copiar este» el contrato que quieres pasar a borradores.</p><div class="pfAltScroll"></div>'+
+        box.innerHTML=(cambiar ? '<h3>¿Por cuál cambio este borrador?</h3><p class="sub">Elige con «Cambiar por este» el contrato que sustituirá a este borrador (no se hace copia: se cambia el mismo borrador).</p>'
+                               : '<h3>¿Qué contrato copio a borrador?</h3><p class="sub">Elige con «Copiar este» el contrato que quieres pasar a borradores.</p>')+'<div class="pfAltScroll"></div>'+
           '<div class="pfAltPie"><span></span><button type="button" class="pfAltBtn" data-a="x">Cancelar</button></div>';
         var sc=box.querySelector('.pfAltScroll');
         try{
