@@ -3416,7 +3416,7 @@ var lastPicks = {};
       var uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
       try{
         google.script.run
-          .withSuccessHandler(function(r){ delete enCurso[row]; if(r && r.ok){ it['23']=nueva; refrescar(); } setTimeout(siguiente, 400); })
+          .withSuccessHandler(function(r){ delete enCurso[row]; if(r && r.ok){ it['23']=nueva; } /* sin redibujar la tabla (provocaba parpadeos) */ setTimeout(siguiente, 150); })
           .withFailureHandler(function(){ delete enCurso[row]; setTimeout(siguiente, 1500); })
           .apiUpdateContrato(row, { '23': nueva }, uid);
       }catch(e){ delete enCurso[row]; trabajando=false; }
