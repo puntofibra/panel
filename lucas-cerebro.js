@@ -3398,6 +3398,37 @@ var lastPicks = {};
     return porDir.sort(ord).concat(porCta.sort(ord));
   }
 
+  /* Fila marcada en AZUL (rowPicked) en Contratos y Borradores: se recuerda al cambiar de sección
+     (y al recargar la tabla) hasta que se marque otra o se desmarque. */
+  (function(){
+    var PICK={};   // tbodyId → clave de la fila
+    try{ PICK=JSON.parse(sessionStorage.getItem('pfPick')||'{}')||{}; }catch(e){ PICK={}; }
+    function clave(tr){ return tr ? ((tr.getAttribute('data-cuid') && 'u:'+tr.getAttribute('data-cuid')) || (tr.getAttribute('data-uid') && 'u:'+tr.getAttribute('data-uid')) || ('r:'+tr.getAttribute('data-row'))) : ''; }
+    function guardar(){ try{ sessionStorage.setItem('pfPick', JSON.stringify(PICK)); }catch(e){} }
+    function leer(id){ var tb=document.getElementById(id); if(!tb) return; var tr=tb.querySelector('tr.rowPicked'); if(tr) PICK[id]=clave(tr); else delete PICK[id]; guardar(); }
+    function aplicar(id){
+      var tb=document.getElementById(id), k=PICK[id]; if(!tb || !k || tb.querySelector('tr.rowPicked')) return;
+      var trs=tb.querySelectorAll('tr'); for(var i=0;i<trs.length;i++){ if(clave(trs[i])===k){ trs[i].classList.add('rowPicked'); break; } }
+    }
+    B._pickLeer = function(){ leer('tbody'); leer('tbodyB'); };
+    // después del clic del panel (que pone o quita la marca) se apunta cuál quedó marcada
+    document.addEventListener('click', function(ev){
+      var t=ev.target; if(!t || !t.closest || t.closest('.copyBtn')) return;
+      var tb=t.closest('#tbody,#tbodyB'); if(!tb) return;
+      setTimeout(function(){ leer(tb.id); }, 0);
+    }, false);
+    var n=0, iv=setInterval(function(){
+      var ok=0;
+      ['tbody','tbodyB'].forEach(function(id){
+        var tb=document.getElementById(id); if(!tb || tb.__pfPickObs) { if(tb) ok++; return; }
+        tb.__pfPickObs=true; ok++;
+        new MutationObserver(function(){ aplicar(id); }).observe(tb, { childList:true });
+        aplicar(id);
+      });
+      if(ok>=2 || ++n>180) clearInterval(iv);
+    }, 1000);
+  })();
+
   /* Menú del botón derecho: 3 opciones. Se añade «Crear borrador con IA» (🤖) debajo de «Crear borrador».
      «Crear borrador» copia directamente; «con IA» saca el listado de alternativas y cobra 1,9 cént. de Lucas. */
   window.__pfBorradorIA = false;
@@ -3434,7 +3465,7 @@ var lastPicks = {};
         var tbM=document.getElementById('tbody');
         if(tbM && it && it.__row!=null){
           var trM=tbM.querySelector('tr[data-row="'+String(it.__row).replace(/"/g,'')+'"]');
-          if(trM){ tbM.querySelectorAll('tr.rowPicked').forEach(function(x){ x.classList.remove('rowPicked'); }); trM.classList.add('rowPicked'); }
+          if(trM){ tbM.querySelectorAll('tr.rowPicked').forEach(function(x){ x.classList.remove('rowPicked'); }); trM.classList.add('rowPicked'); try{ B._pickLeer(); }catch(e){} }
         }
       }catch(e){}
       var conIA=!!window.__pfBorradorIA; window.__pfBorradorIA=false;
