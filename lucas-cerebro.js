@@ -3563,6 +3563,7 @@ var lastPicks = {};
           '#pfAltOv .pfAltTablaWrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:14px}'+
           '#pfAltOv .pfAltTabla{width:100%;margin:0}'+
           '#pfAltOv .pfAltThead th{pointer-events:none}'+
+          'body.hideCol44_45 #pfAltOv th[data-id="44"], body.hideCol44_45 #pfAltOv td[data-id="44"]{display:table-cell!important}'+   /* en Borradores el panel oculta la columna 🚥: aquí sí se ve */
           '#pfAltOv .pfAltTbody td:last-child{text-align:center}'+
           '#pfAltOv .pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
           '#pfAltOv .pfAltTbody td.pfAltDir .copyWrap{max-width:none!important;width:auto!important}'+
