@@ -3398,8 +3398,32 @@ var lastPicks = {};
     return porDir.sort(ord).concat(porCta.sort(ord));
   }
 
+  /* Menú del botón derecho: 3 opciones. Se añade «Crear borrador con IA» (🤖) debajo de «Crear borrador».
+     «Crear borrador» copia directamente; «con IA» saca el listado de alternativas y cobra 1,9 cént. de Lucas. */
+  window.__pfBorradorIA = false;
+  (function(){
+    function inyectar(){
+      document.querySelectorAll('.pfMenuOp[data-a="borrador"]:not([data-pfia]):not([data-pfia-hecho])').forEach(function(b){
+        b.setAttribute('data-pfia-hecho','1');
+        var c=b.cloneNode(true); c.removeAttribute('data-pfia-hecho'); c.setAttribute('data-pfia','1');
+        var ic=c.querySelector('.i'); if(ic) ic.textContent='🤖';
+        var tb=c.querySelector('b'); if(tb) tb.textContent='Crear borrador con IA';
+        var sm=c.querySelector('small'); if(sm) sm.textContent='Busca contratos alternativos para copiar y eliges cuál';
+        b.parentNode.insertBefore(c, b.nextSibling);
+      });
+    }
+    try{ new MutationObserver(function(){ if(document.querySelector('.pfMenuOp[data-a="borrador"]:not([data-pfia]):not([data-pfia-hecho])')) inyectar(); }).observe(document.body, { childList:true, subtree:true }); }catch(e){}
+    document.addEventListener('click', function(ev){
+      var op=ev.target && ev.target.closest ? ev.target.closest('.pfMenuOp') : null; if(!op) return;
+      window.__pfBorradorIA = op.getAttribute('data-pfia')==='1';
+    }, true);
+  })();
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
+      var conIA=!!window.__pfBorradorIA; window.__pfBorradorIA=false;
+      if(!conIA) return resolve(it);                                          // «Crear borrador» normal: copia este directamente
+      if(SALDO!=null && SALDO<COSTE){ try{ sinSaldo(function(){}); }catch(e){} return resolve(null); }   // sin saldo de Lucas no funciona
+      try{ saldoConsumir(COSTE); }catch(e){}                                  // «con IA» cuesta 1,9 cént.
       // deja marcada en azul la fila del contrato pulsado (como al hacer clic), para recordar con cuál estaba
       try{
         var tbM=document.getElementById('tbody');
