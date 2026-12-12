@@ -3552,6 +3552,8 @@ var lastPicks = {};
           '#pfAltOv .pfAltThead th{pointer-events:none}'+
           '#pfAltOv .pfAltTbody td:last-child{text-align:center}'+
           '#pfAltOv .pfAltTbody td.pfAltDir{white-space:normal;min-width:260px;max-width:420px;text-align:left;font-size:13px;line-height:1.3}'+
+          '#pfAltOv .pfAltTbody td.pfAltDir .copyWrap{max-width:none!important;width:auto!important}'+
+          '#pfAltOv .pfAltTbody td.pfAltDir .copyText{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important;width:auto!important}'+
           '#pfAltOv .pfAltTbody tr.pfAltEste td{box-shadow:inset 0 2px 0 #16a34a,inset 0 -2px 0 #16a34a}'+
           '#pfAltOv .pfAltCopiar{border:1px solid #16a34a;background:#f0fdf4;color:#166534;border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;cursor:pointer;transition:background .15s,transform .1s}'+
           '#pfAltOv .pfAltCopiar:hover{background:#16a34a;color:#fff;transform:translateY(-1px)}'+
@@ -3620,7 +3622,12 @@ var lastPicks = {};
             td.appendChild(bt);
             if(o===it) tr.classList.add('pfAltEste');
             var tdDir=tr.querySelector('td[data-id="23"]');                     // la dirección entera, sin recortar
-            if(tdDir){ var dtx=String(o['23']||'').trim(); tdDir.innerHTML=''; tdDir.className=(tdDir.className||'')+' pfAltDir'; tdDir.textContent=dtx||'—'; }
+            if(tdDir){                                                           // conserva la cápsula (y el negro/amarillo de CALLE MALA), con el texto entero
+              var dtx=String(o['23']||'').trim(); tdDir.classList.add('pfAltDir');
+              var ct=tdDir.querySelector('.copyText');
+              if(ct){ ct.textContent=dtx||'—'; ct.removeAttribute('title'); }
+              else { tdDir.innerHTML=''; tdDir.textContent=dtx||'—'; }
+            }
           });
         } };
       }
