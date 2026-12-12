@@ -3398,6 +3398,51 @@ var lastPicks = {};
     return porDir.sort(ord).concat(porCta.sort(ord));
   }
 
+  /* CALLE MALA (col. 60, solo panel principal): la dirección lleva un «*» delante.
+     Al marcar la casilla (en la ficha o en el campo suelto) y con los ya marcados, se añade el «*»
+     a la dirección (col. 23) del contrato o borrador, en silencio. Revisa cada 15 s y al cargar. */
+  (function(){
+    function on(v){ var x=String(v==null?'':v).trim().toUpperCase(); return x==='1' || x==='SI' || x==='SÍ' || x==='TRUE'; }
+    var enCurso={}, cola=[], trabajando=false;
+    function siguiente(){
+      if(!cola.length){ trabajando=false; return; }
+      trabajando=true;
+      var it=cola.shift(), row=it.__row, dir=String(it['23']==null?'':it['23']).trim();
+      if(!dir || dir.charAt(0)==='*' || !on(it['60'])){ delete enCurso[row]; return setTimeout(siguiente, 50); }
+      var nueva='*'+dir, uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
+      try{
+        google.script.run
+          .withSuccessHandler(function(r){ delete enCurso[row]; if(r && r.ok){ it['23']=nueva; refrescar(); } setTimeout(siguiente, 400); })
+          .withFailureHandler(function(){ delete enCurso[row]; setTimeout(siguiente, 1500); })
+          .apiUpdateContrato(row, { '23': nueva }, uid);
+      }catch(e){ delete enCurso[row]; trabajando=false; }
+    }
+    var tRef=null;
+    function refrescar(){
+      clearTimeout(tRef);
+      tRef=setTimeout(function(){
+        if(document.querySelector('.modal.show, .modalBack.show, #editModal.show, .pfMenuVentana, #pfAltOv')) return;   // no molestar si está editando
+        try{ if(typeof renderContratosPage==='function') renderContratosPage(); }catch(e){}
+        try{ if(typeof renderBorradoresPage==='function') renderBorradoresPage(); }catch(e){}
+      }, 800);
+    }
+    function revisar(){
+      try{
+        if(window.PF_SUB) return;                                            // solo en el panel principal
+        if(document.body && document.body.classList.contains('pfCargando')) return;
+        var lista=[]; try{ lista=lista.concat(typeof CONTRATOS!=='undefined' && CONTRATOS ? CONTRATOS : []); }catch(e){}
+        try{ lista=lista.concat(typeof BORRADORES!=='undefined' && BORRADORES ? BORRADORES : []); }catch(e){}
+        lista.forEach(function(it){
+          if(!it || it.__row==null || enCurso[it.__row] || !on(it['60'])) return;
+          var dir=String(it['23']==null?'':it['23']).trim(); if(!dir || dir.charAt(0)==='*') return;
+          enCurso[it.__row]=1; cola.push(it);
+        });
+        if(cola.length && !trabajando) siguiente();
+      }catch(e){ console.warn('[Calle mala *]', e); }
+    }
+    setTimeout(revisar, 20000); setInterval(revisar, 15000);
+  })();
+
   /* Fila marcada en AZUL (rowPicked) en Contratos y Borradores: se recuerda al cambiar de sección
      (y al recargar la tabla) hasta que se marque otra o se desmarque. */
   (function(){
