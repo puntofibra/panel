@@ -3390,7 +3390,7 @@ var lastPicks = {};
     return contratos().filter(function(o){
       if(o===it || (it.__row!=null && o.__row===it.__row) || fuera[String(o.__row)]) return false;
       var k=ts(o['14']) || 0; if(k0 && (!k || k>k0)) return false;          // solo anteriores
-      return pfParecido(dir, o['23']) >= 0.75;                               // dirección ≥75 %, cualquier cuenta
+      return pfParecido(dir, o['23']) >= 0.85;                               // dirección ≥85 %, cualquier cuenta
     }).sort(function(a,b){ return (ts(b['14'])||0)-(ts(a['14'])||0); });
   }
   window.pfElegirOrigenBorrador = function(it){
@@ -3473,7 +3473,7 @@ var lastPicks = {};
       });
       // vista en TABLAS, igual que la de Contratos, con «Copiar este» en Acciones:
       //  1) «Alternativas más probables»: este contrato + anteriores con la misma cuenta y dirección ≥85 %
-      //  2) «Otras posibles alternativas»: anteriores con dirección ≥75 %, sin importar la cuenta
+      //  2) «Otras posibles alternativas»: anteriores con dirección ≥85 %, sin importar la cuenta
       function montarTabla(suf, filas){
         var tbMain=document.getElementById('tbody'), tabMain=tbMain ? tbMain.closest('table') : null;
         var wrap=document.createElement('div'); wrap.className='pfAltTablaWrap';
