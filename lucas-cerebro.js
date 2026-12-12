@@ -3644,7 +3644,7 @@ var lastPicks = {};
           var porFila={}; filas.forEach(function(o){ porFila[String(o.__row)]=o; });
           var trs=wrap.querySelectorAll('tbody > tr'); if(!trs.length) throw new Error('sin filas');
           var ths=wrap.querySelectorAll('thead th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
-          var quitar=[]; ths.forEach(function(th, k){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx) || th.textContent.indexOf('⚠')>=0) quitar.push(k); });   // fuera NOTAS, CUENTA y ⚠️
+          var quitar=[]; ths.forEach(function(th, k){ var tx=fold(th.textContent); if(th.getAttribute('data-id')==='24' || /^cuenta/.test(tx) || /^notas/.test(tx) || /^\s*\u26A0\uFE0F?\s*$/.test(th.textContent)) quitar.push(k); });   // fuera NOTAS, CUENTA y ⚠️
           quitar.sort(function(x,y){ return y-x; }).forEach(function(k){ wrap.querySelectorAll('tr').forEach(function(tr){ var c=tr.children[k]; if(c) c.remove(); }); });
           trs.forEach(function(tr, idx){
             var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
