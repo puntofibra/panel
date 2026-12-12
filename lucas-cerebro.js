@@ -3402,9 +3402,18 @@ var lastPicks = {};
      «Crear borrador» copia directamente; «con IA» saca el listado de alternativas y cobra 1,9 cént. de Lucas. */
   window.__pfBorradorIA = false;
   (function(){
+    var menuIt=null;   // contrato sobre el que se hizo botón derecho
+    document.addEventListener('contextmenu', function(ev){
+      try{ var tr=ev.target && ev.target.closest ? ev.target.closest('#tbody tr[data-row]') : null; menuIt=null;
+        if(tr){ var r=tr.getAttribute('data-row'); menuIt=contratos().filter(function(o){ return String(o.__row)===r; })[0] || null; } }catch(e){ menuIt=null; }
+    }, true);
     function inyectar(){
       document.querySelectorAll('.pfMenuOp[data-a="borrador"]:not([data-pfia]):not([data-pfia-hecho])').forEach(function(b){
         b.setAttribute('data-pfia-hecho','1');
+        if(menuIt && !tieneFibra(menuIt)){                                    // sin fibra: solo «Crear borrador»
+          var qr=b.parentNode.querySelector('.pfMenuOp[data-a="qr"]'); if(qr) qr.remove();
+          return;
+        }
         var c=b.cloneNode(true); c.removeAttribute('data-pfia-hecho'); c.setAttribute('data-pfia','1');
         var ic=c.querySelector('.i'); if(ic) ic.textContent='🤖';
         var tb=c.querySelector('b'); if(tb) tb.textContent='Crear borrador con IA';
@@ -3420,10 +3429,6 @@ var lastPicks = {};
   })();
   window.pfElegirOrigenBorrador = function(it){
     return new Promise(function(resolve){
-      var conIA=!!window.__pfBorradorIA; window.__pfBorradorIA=false;
-      if(!conIA) return resolve(it);                                          // «Crear borrador» normal: copia este directamente
-      if(SALDO!=null && SALDO<COSTE){ try{ sinSaldo(function(){}); }catch(e){} return resolve(null); }   // sin saldo de Lucas no funciona
-      try{ saldoConsumir(COSTE); }catch(e){}                                  // «con IA» cuesta 1,9 cént.
       // deja marcada en azul la fila del contrato pulsado (como al hacer clic), para recordar con cuál estaba
       try{
         var tbM=document.getElementById('tbody');
@@ -3432,6 +3437,10 @@ var lastPicks = {};
           if(trM){ tbM.querySelectorAll('tr.rowPicked').forEach(function(x){ x.classList.remove('rowPicked'); }); trM.classList.add('rowPicked'); }
         }
       }catch(e){}
+      var conIA=!!window.__pfBorradorIA; window.__pfBorradorIA=false;
+      if(!conIA) return resolve(it);                                          // «Crear borrador» normal: copia este directamente
+      if(SALDO!=null && SALDO<COSTE){ try{ sinSaldo(function(){}); }catch(e){} return resolve(null); }   // sin saldo de Lucas no funciona
+      try{ saldoConsumir(COSTE); }catch(e){}                                  // «con IA» cuesta 1,9 cént.
       var alts=[]; try{ alts=pfAlternativos(it); }catch(e){ console.warn('[Borrador alternativo]', e); }
       var otras=[]; try{ otras=pfOtrasAlternativas(it, alts); }catch(e){ console.warn('[Borrador alternativo]', e); }
       // aunque no haya alternativos, se enseña la tabla con solo este contrato para confirmar con «Copiar este»
