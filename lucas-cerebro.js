@@ -3645,8 +3645,9 @@ var lastPicks = {};
           var trs=wrap.querySelectorAll('tbody > tr'); if(!trs.length) throw new Error('sin filas');
           var ths=wrap.querySelectorAll('thead th'); if(ths.length) ths[ths.length-1].textContent='ACCIONES';
           var quitar=[]; ths.forEach(function(th, k){ var did=th.getAttribute('data-id'), tx=fold(th.textContent);
-            if(did==='44') return;                                                                    // el semáforo 🚥 siempre se queda
-            if(did==='24' || did==='45' || /^cuenta/.test(tx) || /^notas/.test(tx) || th.textContent.indexOf('\u26A0')>=0) quitar.push(k); });   // fuera CUENTA, NOTAS, ℹ️ y ⚠️   // fuera NOTAS, CUENTA y ⚠️
+            var raw=th.textContent||'', ttl=th.getAttribute('title')||'';
+            if(did==='44' || raw.indexOf('\u{1F6A5}')>=0 || raw.indexOf('\u{1F6A6}')>=0 || /estado/i.test(ttl)) return;   // el semáforo 🚥 siempre se queda
+            if(did==='24' || did==='45' || did==='1' || /^cuenta/.test(tx) || /^notas/.test(tx) || raw.indexOf('\u2139')>=0 || raw.indexOf('\u26A0')>=0) quitar.push(k); });   // fuera CUENTA, NOTAS, ℹ️ y ⚠️
           quitar.sort(function(x,y){ return y-x; }).forEach(function(k){ wrap.querySelectorAll('tr').forEach(function(tr){ var c=tr.children[k]; if(c) c.remove(); }); });
           trs.forEach(function(tr, idx){
             var o=porFila[tr.getAttribute('data-row')] || filas[idx]; var tds=tr.children; if(!tds.length) return;
