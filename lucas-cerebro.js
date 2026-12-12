@@ -3400,7 +3400,8 @@ var lastPicks = {};
 
   /* CALLE MALA (col. 60, solo panel principal): la dirección lleva un «*» delante.
      Al marcar la casilla (en la ficha o en el campo suelto) y con los ya marcados, se añade el «*»
-     a la dirección (col. 23) del contrato o borrador, en silencio. Revisa cada 15 s y al cargar. */
+     a la dirección (col. 23) del contrato o borrador, en silencio; al desmarcarla se quita
+     (menos los que empiezan por «***…***»). Revisa cada 15 s y al cargar. */
   (function(){
     function on(v){ var x=String(v==null?'':v).trim().toUpperCase(); return x==='1' || x==='SI' || x==='SÍ' || x==='TRUE'; }
     var enCurso={}, cola=[], trabajando=false;
@@ -3408,8 +3409,11 @@ var lastPicks = {};
       if(!cola.length){ trabajando=false; return; }
       trabajando=true;
       var it=cola.shift(), row=it.__row, dir=String(it['23']==null?'':it['23']).trim();
-      if(!dir || dir.charAt(0)==='*' || !on(it['60'])){ delete enCurso[row]; return setTimeout(siguiente, 50); }
-      var nueva='*'+dir, uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
+      var nueva=null;
+      if(on(it['60'])){ if(dir && dir.charAt(0)!=='*') nueva='*'+dir; }                       // marcada: poner «*»
+      else if(dir.charAt(0)==='*' && dir.slice(0,3)!=='***') nueva=dir.replace(/^\*\s*/,'');   // desmarcada: quitar «*»
+      if(nueva===null){ delete enCurso[row]; return setTimeout(siguiente, 50); }
+      var uid=''; try{ uid=(typeof pfUidFila==='function') ? pfUidFila(row) : (it.__uid||''); }catch(e){ uid=it.__uid||''; }
       try{
         google.script.run
           .withSuccessHandler(function(r){ delete enCurso[row]; if(r && r.ok){ it['23']=nueva; refrescar(); } setTimeout(siguiente, 400); })
@@ -3433,8 +3437,10 @@ var lastPicks = {};
         var lista=[]; try{ lista=lista.concat(typeof CONTRATOS!=='undefined' && CONTRATOS ? CONTRATOS : []); }catch(e){}
         try{ lista=lista.concat(typeof BORRADORES!=='undefined' && BORRADORES ? BORRADORES : []); }catch(e){}
         lista.forEach(function(it){
-          if(!it || it.__row==null || enCurso[it.__row] || !on(it['60'])) return;
-          var dir=String(it['23']==null?'':it['23']).trim(); if(!dir || dir.charAt(0)==='*') return;
+          if(!it || it.__row==null || enCurso[it.__row]) return;
+          var dir=String(it['23']==null?'':it['23']).trim(); if(!dir) return;
+          var poner=on(it['60']) && dir.charAt(0)!=='*', quitar=!on(it['60']) && dir.charAt(0)==='*' && dir.slice(0,3)!=='***';
+          if(!poner && !quitar) return;
           enCurso[it.__row]=1; cola.push(it);
         });
         if(cola.length && !trabajando) siguiente();
