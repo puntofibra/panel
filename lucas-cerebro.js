@@ -4408,7 +4408,7 @@ var lastPicks = {};
         mostrar también el mes anterior (solo con autorización de Manu).
      5) «Contratos vigentes barbero» (SOLO panel principal): contratos con la cuenta
         ES45 3159 0018 1029 2217 7320 o ES72 2100 1865 3101 0055 9278, sin ❌ ni ⏸️⏸️,
-        uno por documento (el de solicitud más reciente). Incluye los apagados en gris.
+        uno por documento (el de solicitud más reciente). Sin los apagados en gris.
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4423,7 +4423,8 @@ var lastPicks = {};
     var f=B._fesp; if(!f || !f.hasta) return list;
     if(f.id==='barbero'){                                                                            // contratos vigentes barbero: cuentas ES45… y ES72…, sin ❌ ni ⏸️⏸️, 1 por documento (el más reciente)
       var CTAS=['ES4531590018102922177320','ES7221001865310100559278'], best={}, orden=[];
-      list.forEach(function(it){
+      var apgB = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // fuera los apagados en gris con la bombilla 💡
+      list.forEach(function(it){ try{ if(apgB && apgB(it)) return; }catch(e){}
         var c=String(it['24']==null?'':it['24']).toUpperCase().replace(/[^A-Z0-9]/g,''); if(CTAS.indexOf(c)<0) return;
         var sb=String(it['44']==null?'':it['44']); if(sb.indexOf('❌')>=0 || sb.indexOf('⏸️⏸️')>=0 || (sb.match(/⏸/g)||[]).length>=2) return;
         var d=String(it['20']==null?'':it['20']).toUpperCase().replace(/[^A-Z0-9#]/g,''); var key=d||('__'+it.__row);
