@@ -4409,6 +4409,7 @@ var lastPicks = {};
      5) «Contratos vigentes barbero» (SOLO panel principal): contratos con la cuenta
         ES45 3159 0018 1029 2217 7320 o ES72 2100 1865 3101 0055 9278, sin ❌ ni ⏸️⏸️,
         uno por documento (el de solicitud más reciente). Sin los apagados en gris.
+     6) «Contratos vigentes Joaquin» (SOLO panel principal): igual que el 5, con la cuenta ES45 2103 7078 9100 3006 7018.
      ===================================================================== */
   B._fesp = 0;
   function fespParse(v){
@@ -4421,8 +4422,8 @@ var lastPicks = {};
   // MODO CIEGO: no toca buscador, iconos, OMITIR, 🛜 ni fechas; solo se enciende LIMPIAR FILTROS
   B._fespFiltra = function(list){
     var f=B._fesp; if(!f || !f.hasta) return list;
-    if(f.id==='barbero'){                                                                            // contratos vigentes barbero: cuentas ES45… y ES72…, sin ❌ ni ⏸️⏸️, 1 por documento (el más reciente)
-      var CTAS=['ES4531590018102922177320','ES7221001865310100559278'], best={}, orden=[];
+    if(f.id==='barbero' || f.id==='joaquin'){                                                                            // contratos vigentes barbero: cuentas ES45… y ES72…, sin ❌ ni ⏸️⏸️, 1 por documento (el más reciente)
+      var CTAS=f.ctas||['ES4531590018102922177320','ES7221001865310100559278'], best={}, orden=[];
       var apgB = typeof window.__pfApgEs==='function' ? window.__pfApgEs : null;   // fuera los apagados en gris con la bombilla 💡
       list.forEach(function(it){ try{ if(apgB && apgB(it)) return; }catch(e){}
         var c=String(it['24']==null?'':it['24']).toUpperCase().replace(/[^A-Z0-9]/g,''); if(CTAS.indexOf(c)<0) return;
@@ -4628,6 +4629,18 @@ var lastPicks = {};
       }catch(e){ console.warn('[Filtros especiales]', e); }
     }, 250);
   }
+  function fespJoaquin(){
+    fespCerrar();
+    try{ clearSearch(); }catch(e){}
+    setTimeout(function(){
+      try{
+        B._fesp = { id:'joaquin', hasta:1, ctas:['ES4521037078910030067018'] };
+        try{ PAGE=1; }catch(e){}
+        try{ applyFilters(); }catch(e){}
+        try{ pintarBtnIA(); }catch(e){}
+      }catch(e){ console.warn('[Filtros especiales]', e); }
+    }, 250);
+  }
   function fespInstaladas(){
     fespCerrar();
     try{ clearSearch(); }catch(e){}
@@ -4648,7 +4661,8 @@ var lastPicks = {};
     { t:'Fibras con 3 meses que ya deberían estar pausadas', ico:'⏸️', fn:fespPausadas },
     { t:'Fibra con 6 meses que ya deberían estar de baja', ico:'❌', fn:fespBaja },
     { t:'Líneas con 6 meses que ya deberían estar de baja', ico:'📱', fn:fespLineas },
-    { t:'Contratos vigentes barbero', ico:'💈', fn:fespBarbero, soloAdmin:true }
+    { t:'Contratos vigentes barbero', ico:'💈', fn:fespBarbero, soloAdmin:true },
+    { t:'Contratos vigentes Joaquin', ico:'🤵', fn:fespJoaquin, soloAdmin:true }
     // aquí irán los próximos filtros especiales
   ];
   function fespAbrir(btn){
