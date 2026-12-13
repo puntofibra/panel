@@ -3449,7 +3449,8 @@ var lastPicks = {};
   })();
 
   /* Fila marcada en AZUL (rowPicked) en Contratos y Borradores: se recuerda al cambiar de sección
-     (y al recargar la tabla) hasta que se marque otra o se desmarque. */
+     (y al recargar la tabla) hasta que se marque otra o se desmarque. Cualquier acto en una fila
+     (copiar, editar, iconos, botón derecho, mantener pulsado…) la deja marcada (13-12-2026). */
   (function(){
     var PICK={};   // tbodyId → clave de la fila
     try{ PICK=JSON.parse(sessionStorage.getItem('pfPick')||'{}')||{}; }catch(e){ PICK={}; }
@@ -3461,12 +3462,34 @@ var lastPicks = {};
       var trs=tb.querySelectorAll('tr'); for(var i=0;i<trs.length;i++){ if(clave(trs[i])===k){ trs[i].classList.add('rowPicked'); break; } }
     }
     B._pickLeer = function(){ leer('tbody'); leer('tbodyB'); };
-    // después del clic del panel (que pone o quita la marca) se apunta cuál quedó marcada
+    // cualquier ACTO dentro de un contrato o borrador (copiar, editar, papelera, iconos, cápsulas, botón derecho…)
+    // deja esa fila marcada en azul hasta que se haga algo en otra; un clic normal en la fila sigue como siempre
+    var ACTO='button,a,input,select,textarea,label,img,svg,[role="button"],[onclick],.copyBtn,[class*="btn"],[class*="Btn"],[class*="pill"],[class*="cap"],[class*="ico"],[class*="Ico"]';
+    function marcar(tr){
+      var tb=tr && tr.parentElement; if(!tb || (tb.id!=='tbody' && tb.id!=='tbodyB')) return;
+      var k=clave(tr); if(!k) return;
+      PICK[tb.id]=k; guardar();
+      var pon=function(){
+        var t2=document.getElementById(tb.id); if(!t2) return;
+        t2.querySelectorAll('tr.rowPicked').forEach(function(x){ if(clave(x)!==k) x.classList.remove('rowPicked'); });
+        var trs=t2.querySelectorAll('tr'); for(var i=0;i<trs.length;i++){ if(clave(trs[i])===k){ trs[i].classList.add('rowPicked'); break; } }
+      };
+      pon(); setTimeout(pon, 0); setTimeout(pon, 400);
+    }
+    function filaDe(t){ return (t && t.closest) ? t.closest('#tbody > tr, #tbodyB > tr') : null; }
     document.addEventListener('click', function(ev){
-      var t=ev.target; if(!t || !t.closest || t.closest('.copyBtn')) return;
-      var tb=t.closest('#tbody,#tbodyB'); if(!tb) return;
-      setTimeout(function(){ leer(tb.id); }, 0);
-    }, false);
+      var t=ev.target, tr=filaDe(t); if(!tr) return;
+      var tb=tr.parentElement, esActo=!!(t.closest && t.closest(ACTO) && tr.contains(t.closest(ACTO)));
+      if(esActo){ marcar(tr); return; }
+      setTimeout(function(){ leer(tb.id); }, 0);   // clic normal en la fila: el panel pone o quita la marca
+    }, true);   // en captura: aunque el botón corte la propagación, se entera
+    document.addEventListener('contextmenu', function(ev){ var tr=filaDe(ev.target); if(tr) marcar(tr); }, true);
+    document.addEventListener('pointerdown', function(ev){   // mantener pulsado (cápsula de compañía, etc.) también cuenta como acto
+      var tr=filaDe(ev.target); if(!tr) return;
+      var to=setTimeout(function(){ marcar(tr); }, 1500);
+      var fin=function(){ clearTimeout(to); document.removeEventListener('pointerup', fin, true); document.removeEventListener('pointercancel', fin, true); };
+      document.addEventListener('pointerup', fin, true); document.addEventListener('pointercancel', fin, true);
+    }, true);
     var n=0, iv=setInterval(function(){
       var ok=0;
       ['tbody','tbodyB'].forEach(function(id){
