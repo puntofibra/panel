@@ -168,7 +168,7 @@
           return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + chip(x.acc) + prodHtml(x) + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + cuando + '</div>' +
             (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (x.motivo ? '<div class="bpMot"><b>No se pudo</b> ' + esc(fEs(x.motivo.slice(0, 16)) + x.motivo.slice(16)) + '</div>' : '') +
             '<div class="bpBts">' + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB" data-a="nopudo" data-id="' + x.id + '">No he podido</button>') +
-            (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Quitar</button>' : '') + '</div></div>';
+            (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
         }).join('') + masTarde(c[0], prox) + informe(c[0]) + '</div>';
     }).join('');
   }
@@ -244,7 +244,7 @@
   function guardarTk(tk){ try{ localStorage.setItem('pfApgTk', JSON.stringify({ d:hoyApg(), tk:tk })); }catch(e){} }
   function quitarCon(id, tk){
     if(OCUPADO) return; ocupar(true);
-    llamar('apiBpAccion', ['quitar', [id], { pass:tk }], function(r){ ocupar(false); poner(r); aviso('ok', 'Encargo quitado'); },
+    llamar('apiBpAccion', ['quitar', [id], { pass:tk }], function(r){ ocupar(false); poner(r); aviso('ok', 'Encargo eliminado'); },
       function(t){ ocupar(false); if(/contrase/i.test(t)){ try{ localStorage.removeItem('pfApgTk'); }catch(e){} } aviso('err', t); });
   }
   function cerrar(){ var m = D.getElementById('bpModal'); if(m) m.remove(); PEG = null; }
@@ -331,16 +331,16 @@
     if(a === 'nopudo') return preguntar('¿Por qué no has podido?', 'Seguirá pendiente y Manu verá el motivo.', 'Guardar motivo', function(m){ var t = m.querySelector('textarea').value.trim(); if(!t) return 'Escribe el motivo.'; accion('nopudo', [id], { motivo:t }, 'Motivo guardado'); }, '<textarea rows="3" maxlength="200" placeholder="Por ejemplo: la web de Simyo da error"></textarea>');
     if(a === 'quitar'){
       var tk = leerTk(), txt = chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente);
-      if(tk) return preguntar('¿Quitar este encargo?', txt, 'Quitar', function(){ quitarCon(id, tk); }, '', true);
-      return preguntar('¿Quitar este encargo?', txt + '<br><br>Escribe la contraseña de la bombilla 💡. Hoy ya no te la volverá a pedir en este ordenador.', 'Quitar', function(m){
+      if(tk) return preguntar('¿Eliminar este encargo?', txt, 'Eliminar', function(){ quitarCon(id, tk); }, '', true);
+      return preguntar('¿Eliminar este encargo?', txt + '<br><br><b>SOLO MANU PUEDE ELIMINAR INFORMES</b>', 'Eliminar', function(m){
         var p = m.querySelector('input').value, ok = D.getElementById('bpOk'), er = D.getElementById('bpErr');
         if(!p) return 'Escribe la contraseña.';
         ok.disabled = true; ok.textContent = 'Comprobando…';
         try{ google.script.run.withSuccessHandler(function(r){
-            if(!r || !r.ok){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = (r && r.error) || 'Contraseña incorrecta'; m.querySelector('input').select(); return; }
+            if(!r || !r.ok){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = (r && r.error) || 'Contraseña incorrecta'; m.querySelector('input').select(); return; }
             var t = r.tk || p; if(r.tk) guardarTk(r.tk); cerrar(); quitarCon(id, t);
-          }).withFailureHandler(function(){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = 'Sin conexión, prueba otra vez'; }).apiApagadosEntrar(p);
-        }catch(e){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = String(e && e.message || e); }
+          }).withFailureHandler(function(){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = 'Sin conexión, prueba otra vez'; }).apiApagadosEntrar(p);
+        }catch(e){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = String(e && e.message || e); }
         return '';
       }, '<input type="password" autocomplete="off" placeholder="Contraseña" style="width:100%">', true);
     }
