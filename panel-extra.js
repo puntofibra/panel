@@ -1366,3 +1366,12 @@ function openConsole(){
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cerrar(); }, true);
   window.addEventListener('scroll', cerrar, true);
 })();
+
+
+/* ===== BAJAS Y PAUSAS (encargos para Jorge): solo panel principal, en bajas.js ===== */
+(function(){
+  if (window.__PF_BAJAS_JS) return; window.__PF_BAJAS_JS = 1;
+  var s = document.createElement('script'); s.charset = 'utf-8';
+  s.src = 'https://puntofibra.github.io/panel/bajas.js?t=' + Date.now();
+  document.head.appendChild(s);
+})();
