@@ -261,8 +261,24 @@
   function guardarTk(tk){ try{ localStorage.setItem('pfApgTk', JSON.stringify({ d:hoyApg(), tk:tk })); }catch(e){} }
   function quitarCon(id, tk){
     if(OCUPADO) return; ocupar(true);
-    llamar('apiBpAccion', ['quitar', [id], { pass:tk }], function(r){ ocupar(false); poner(r); aviso('ok', 'Encargo eliminado'); },
-      function(t){ ocupar(false); if(/contrase/i.test(t)){ try{ localStorage.removeItem('pfApgTk'); }catch(e){} } aviso('err', t); });
+    llamar('apiBpAccion', ['quitar', [id], { pass:tk }], function(r){ ocupar(false); poner(r); aviso('ok', 'Encargo eliminado'); }, malClave);
+  }
+  // pide la contraseña de la bombilla 💡 solo si hoy no se ha puesto en este ordenador; luego llama a fn(pase)
+  function malClave(t){ ocupar(false); if(/contrase/i.test(t)){ try{ localStorage.removeItem('pfApgTk'); }catch(e){} } aviso('err', t); }
+  function conClave(tit, txt, boton, aviso2, rojo, fn){
+    var tk = leerTk();
+    if(tk) return preguntar(tit, txt, boton, function(){ fn(tk); }, '', rojo);
+    preguntar(tit, txt + '<br><br><b>' + aviso2 + '</b>', boton, function(m){
+      var p = m.querySelector('input').value, ok = D.getElementById('bpOk'), er = D.getElementById('bpErr');
+      if(!p) return 'Escribe la contraseña.';
+      ok.disabled = true; ok.textContent = 'Comprobando…';
+      try{ google.script.run.withSuccessHandler(function(r){
+          if(!r || !r.ok){ ok.disabled = false; ok.textContent = boton; er.textContent = (r && r.error) || 'Contraseña incorrecta'; m.querySelector('input').select(); return; }
+          var t = r.tk || p; if(r.tk) guardarTk(r.tk); cerrar(); fn(t);
+        }).withFailureHandler(function(){ ok.disabled = false; ok.textContent = boton; er.textContent = 'Sin conexión, prueba otra vez'; }).apiApagadosEntrar(p);
+      }catch(e){ ok.disabled = false; ok.textContent = boton; er.textContent = String(e && e.message || e); }
+      return '';
+    }, '<input type="password" autocomplete="off" placeholder="Contraseña" style="width:100%">', rojo);
   }
   function cerrar(){ var m = D.getElementById('bpModal'); if(m) m.remove(); PEG = null; }
   function preguntar(tit, txt, boton, ok, extra, rojo){
@@ -346,28 +362,14 @@
     if(a === 'deshacer') return accion('deshacer', [id], null, 'Vuelve a estar pendiente');
     if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + esc(x.prod), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
     if(a === 'nopudo') return preguntar('¿Por qué no has podido?', 'Seguirá pendiente y Manu verá el motivo.', 'Guardar motivo', function(m){ var t = m.querySelector('textarea').value.trim(); if(!t) return 'Escribe el motivo.'; accion('nopudo', [id], { motivo:t }, 'Motivo guardado'); }, '<textarea rows="3" maxlength="200" placeholder="Por ejemplo: la web de Simyo da error"></textarea>');
-    if(a === 'quitar'){
-      var tk = leerTk(), txt = chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente);
-      if(tk) return preguntar('¿Eliminar este encargo?', txt, 'Eliminar', function(){ quitarCon(id, tk); }, '', true);
-      return preguntar('¿Eliminar este encargo?', txt + '<br><br><b>SOLO MANU PUEDE ELIMINAR INFORMES</b>', 'Eliminar', function(m){
-        var p = m.querySelector('input').value, ok = D.getElementById('bpOk'), er = D.getElementById('bpErr');
-        if(!p) return 'Escribe la contraseña.';
-        ok.disabled = true; ok.textContent = 'Comprobando…';
-        try{ google.script.run.withSuccessHandler(function(r){
-            if(!r || !r.ok){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = (r && r.error) || 'Contraseña incorrecta'; m.querySelector('input').select(); return; }
-            var t = r.tk || p; if(r.tk) guardarTk(r.tk); cerrar(); quitarCon(id, t);
-          }).withFailureHandler(function(){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = 'Sin conexión, prueba otra vez'; }).apiApagadosEntrar(p);
-        }catch(e){ ok.disabled = false; ok.textContent = 'Eliminar'; er.textContent = String(e && e.message || e); }
-        return '';
-      }, '<input type="password" autocomplete="off" placeholder="Contraseña" style="width:100%">', true);
-    }
+    if(a === 'quitar') return conClave('¿Eliminar este encargo?', chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente), 'Eliminar', 'SOLO MANU PUEDE ELIMINAR INFORMES', true, function(tk){ quitarCon(id, tk); });
     if(a === 'editar') return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + esc(x.prod), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('[type=text]').value }, 'Guardado'); },
       '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<input type="text" maxlength="300" value="' + esc(x.nota) + '"></label></div>');
     if(a === 'pagar'){
       var l = ST.sinPagar.filter(function(i){ return !v || i.ganado.slice(0, 7) === v; }), c = suma(l);
-      return preguntar('¿Le has pagado ' + eur(c) + ' a Jorge?', plu(l.length, 'acto', 'actos') + (v ? ' de ' + mesNom(v) : '') + '. ' + detalle(l) + '.<br>Quedarán como pagados con fecha de hoy y no volverán a sumar.', 'Sí, marcar como pagado', function(){ ocupar(true); llamar('apiBpPagar', [l.map(function(i){ return i.id; }), c], function(r){ ocupar(false); poner(r); aviso('ok', eur(c) + ' marcados como pagados'); }); });
+      return conClave('¿Le has pagado ' + eur(c) + ' a Jorge?', plu(l.length, 'acto', 'actos') + (v ? ' de ' + mesNom(v) : '') + '. ' + detalle(l) + '.<br>Quedarán como pagados con fecha de hoy y no volverán a sumar.', 'Sí, marcar como pagado', 'SOLO MANU PUEDE MARCAR PAGOS', false, function(tk){ ocupar(true); llamar('apiBpPagar', [l.map(function(i){ return i.id; }), c, tk], function(r){ ocupar(false); poner(r); aviso('ok', eur(c) + ' marcados como pagados'); }, malClave); });
     }
-    if(a === 'anularPago') return preguntar('¿Anular este pago?', 'Sus actos volverán a salir como pendientes de pagar.', 'Anular pago', function(){ ocupar(true); llamar('apiBpPagoAnular', [id], function(r){ ocupar(false); delete VERPAGO[id]; poner(r); aviso('ok', 'Pago anulado'); }); }, '', true);
+    if(a === 'anularPago') return conClave('¿Anular este pago?', 'Sus actos volverán a salir como pendientes de pagar.', 'Anular pago', 'SOLO MANU PUEDE ANULAR PAGOS', true, function(tk){ ocupar(true); llamar('apiBpPagoAnular', [id, tk], function(r){ ocupar(false); delete VERPAGO[id]; poner(r); aviso('ok', 'Pago anulado'); }, malClave); });
     if(a === 'verPago'){ if(VERPAGO[id]){ delete VERPAGO[id]; return pintar(); } VERPAGO[id] = 1; pintar(); var todo = []; var sig = function(){ llamar('apiBpHistorial', [{ pago:id, desde:todo.length }], function(r){ todo = todo.concat(r.items); if(todo.length < r.total && r.items.length) return sig(); if(VERPAGO[id]){ VERPAGO[id] = todo; if(TAB === 'com') pintar(); } }, function(t){ delete VERPAGO[id]; aviso('err', t); pintar(); }); }; return sig(); }
   }
   function escribir(e){ if(e.target.id !== 'bpQ') return; H.q = e.target.value; clearTimeout(tBusca); tBusca = setTimeout(function(){ buscar(); }, 350); }
