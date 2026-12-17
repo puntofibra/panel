@@ -146,7 +146,8 @@
     var inf = ST && ST.informes && ST.informes[clave(x)]; if(!inf || !inf.lin || !inf.lin.length) return '';
     var mios = {}; ST.pend.concat(ST.router).forEach(function(p){ if(clave(p) === clave(x)) mios[fold(p.prod)] = p; });
     var nb = inf.lin.filter(function(l){ return l.c; }).length;
-    return '<details class="bpInf"' + (nb ? ' open' : '') + '><summary>Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
+    var kc = clave(x);
+    return '<details class="bpInf" data-k="' + esc(kc) + '"' + (CERRADOS[kc] ? '' : ' open') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
       inf.lin.map(function(l){ var p = mios[fold(l.p)];
         return '<div class="bpInfR' + (l.c ? ' buena' : '') + '"><span class="bpInfP">' + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (p ? '<span class="bpChip ' + ACC[p.acc].c + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
   }
@@ -229,7 +230,7 @@
     h += sec('Pagos hechos', ST.pagos.length, '<div class="bpCard">' + ST.pagos.map(function(p){ return '<div class="bpFila"><div class="bpQue"><span class="bpPag">Pagado</span><b>' + fEs(p.fecha) + '</b><span class="bpCand">' + plu(p.actos, 'acto', 'actos') + ', del ' + fEs(p.desde) + ' al ' + fEs(p.hasta) + '</span></div><div class="bpBts"><b>' + eur(p.cent) + '</b><button class="bpB" data-a="verPago" data-id="' + p.id + '">' + (VERPAGO[p.id] ? 'Ocultar' : 'Ver actos') + '</button>' + (M ? '<button class="bpB rojo" data-a="anularPago" data-id="' + p.id + '">Anular</button>' : '') + '</div>' + (VERPAGO[p.id] ? '<div class="bpDet">' + (VERPAGO[p.id] === 1 ? 'Cargando…' : tablaHist(VERPAGO[p.id], true)) + '</div>' : '') + '</div>'; }).join('') + '</div>');
     return h;
   }
-  var CARGANDO = false;
+  var CARGANDO = false, CERRADOS = {};
   function barra(){ return '<div class="bpCarga" role="status"><b>Cargando bajas y pausas…</b><span>Un momento, son unos segundos.</span><div class="bpBar"><i></i></div></div>'; }
   function pintar(){
     var v = vista(); if(!v) return;
@@ -394,7 +395,8 @@
   .bpFila.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}
   .bpBuena{font-style:normal;font-size:12px;font-weight:800;color:#0b6b2e;background:#c9f0d5;border-radius:6px;padding:2px 7px;white-space:nowrap}.bpBuenaT{color:#0b6b2e}
   .bpEst{font-size:12px;font-weight:800;white-space:nowrap;margin-left:6px}.bpEst.act{color:#0f7a3c}.bpEst.pau{color:#b42318}.bpEst.baj{color:#37404d}.bpEst.otr{color:#8a5200}
-  .bpInf{border-top:1px solid #eef0f3}.bpInf summary{cursor:pointer;padding:9px 14px;font-weight:700;font-size:13px;color:#37404d;list-style-position:inside}.bpInf summary span{font-weight:500;color:var(--bpM);margin-left:4px}
+  .bpInf{border-top:1px solid #eef0f3}.bpInf summary{cursor:pointer;padding:9px 14px;font-weight:700;font-size:13px;color:#37404d;list-style:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bpInf summary::-webkit-details-marker{display:none}.bpInf summary:hover{background:#f6f7f9}
+  .bpFl{display:inline-block;font-size:10px;color:var(--bpM);transition:transform .15s}.bpInf[open] .bpFl{transform:rotate(90deg)}.bpInf summary span{font-weight:500;color:var(--bpM);margin-left:4px}
   .bpInfL{padding:0 14px 10px}.bpInfR{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 80px 74px;gap:8px;align-items:center;padding:5px 8px;border-radius:7px;font-size:13px}.bpInfR+.bpInfR{border-top:1px solid #f1f2f5}
   .bpInfR.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}.bpInfP{overflow-wrap:anywhere}.bpInfP i{font-style:normal;color:var(--bpM)}.bpInfD{color:var(--bpM);font-size:12px}.bpInfR .bpEst{margin:0}.bpInfR .bpChip{justify-self:start}
   .bpTitS{font-weight:600;font-size:12.5px;color:var(--bpM)}
@@ -453,6 +455,7 @@
     var f = D.getElementById('view-fichar'); if(!f || !f.parentNode) return null;
     var v = D.createElement('div'); v.id = 'view-bajas'; v.className = 'hidden';
     v.addEventListener('click', clic); v.addEventListener('input', escribir);
+    v.addEventListener('toggle', function(e){ var d = e.target; if(d && d.classList && d.classList.contains('bpInf')){ if(d.open) delete CERRADOS[d.dataset.k]; else CERRADOS[d.dataset.k] = 1; } }, true);
     f.parentNode.insertBefore(v, f); return v;
   }
   function abrir(){ CARGANDO = true; pintar(); cargar(); }
