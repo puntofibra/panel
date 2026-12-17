@@ -176,11 +176,15 @@
     var l = (prox || []).filter(function(p){ return clave(p) === clave(x); }); if(!l.length) return '';
     return '<div class="bpLuego">De este cliente hay ' + plu(l.length, 'encargo más', 'encargos más') + ' para más adelante, a partir del ' + fEs(l.map(function(p){ return p.desde; }).sort()[0]) + '.</div>';
   }
-  function sec(t, n, html, cls, sub){ return n ? '<section class="bpSec ' + (cls || '') + '"><h3>' + t + ' <em>' + n + '</em></h3>' + (sub ? '<p class="bpSub">' + sub + '</p>' : '') + html + '</section>' : ''; }
+  function sec(t, n, html, cls, sub, sinNum){ return n ? '<section class="bpSec ' + (cls || '') + '"><h3>' + t + (sinNum ? '' : ' <em>' + n + '</em>') + '</h3>' + (sub ? '<p class="bpSub">' + sub + '</p>' : '') + html + '</section>' : ''; }
   function pPend(){
     var g = unificar(), M = esManu(), h = '';
     if(!g.atr.length && !g.hoy.length) h += '<div class="bpVacio"><b>Nada pendiente para hoy</b><span>' + (g.prox.length ? 'Lo siguiente toca el ' + fEs(g.prox.map(function(x){ return x.desde; }).sort()[0]) + '.' : M ? 'Pega el informe de un cliente para dejarle encargos a Jorge.' : 'Cuando Manu deje encargos saldrán aquí.') + '</span></div>';
-    h += sec('Clientes con algo atrasado', g.atr.length, tarjetas(g.atr, 'atr', g.prox), 'sAtr') + sec('Para hoy', g.hoy.length, tarjetas(g.hoy, 'hoy', g.prox), 'sHoy');
+    var hy = hoy(), nCli = function(l){ var o = {}; l.forEach(function(x){ o[clave(x)] = 1; }); return Object.keys(o).length; };
+    var tarde = g.atr.filter(function(x){ return x.desde < hy; }).length, conHoy = g.atr.length - tarde;
+    var tAtr = plu(tarde, 'acto atrasado', 'actos atrasados') + ' de ' + plu(nCli(g.atr), 'cliente', 'clientes') + (conHoy ? ' <small class="bpTitS">(y ' + conHoy + ' de hoy de esos mismos clientes)</small>' : '');
+    var tHoy = plu(g.hoy.length, 'acto', 'actos') + ' para hoy de ' + plu(nCli(g.hoy), 'cliente', 'clientes');
+    h += sec(tAtr, g.atr.length, tarjetas(g.atr, 'atr', g.prox), 'sAtr', '', true) + sec(tHoy, g.hoy.length, tarjetas(g.hoy, 'hoy', g.prox), 'sHoy', '', true);
     h += sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
     h += sec('Más adelante', g.prox.length, tarjetas(g.prox, 'prox'), 'sProx', 'No se puede marcar como hecho hasta que llegue su día.');
     h += sec('Hecho hoy', ST.hechosHoy.length, '<div class="bpCard">' + ST.hechosHoy.slice().reverse().map(function(x){ return '<div class="bpFila"><div class="bpQue"><span class="bpChip hecho">' + ACC[x.acc].h + '</span><b>' + esc(x.cliente) + '</b>' + prodHtml(x) + '<span class="bpCand">' + x.hecho.slice(11, 16) + '</span></div><div class="bpBts">' + (x.pago ? '<span class="bpPag">Pagado</span>' : '<button class="bpB" data-a="deshacer" data-id="' + x.id + '">Deshacer</button>') + '</div></div>'; }).join('') + '</div>');
@@ -393,6 +397,7 @@
   .bpInf{border-top:1px solid #eef0f3}.bpInf summary{cursor:pointer;padding:9px 14px;font-weight:700;font-size:13px;color:#37404d;list-style-position:inside}.bpInf summary span{font-weight:500;color:var(--bpM);margin-left:4px}
   .bpInfL{padding:0 14px 10px}.bpInfR{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 80px 74px;gap:8px;align-items:center;padding:5px 8px;border-radius:7px;font-size:13px}.bpInfR+.bpInfR{border-top:1px solid #f1f2f5}
   .bpInfR.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}.bpInfP{overflow-wrap:anywhere}.bpInfP i{font-style:normal;color:var(--bpM)}.bpInfD{color:var(--bpM);font-size:12px}.bpInfR .bpEst{margin:0}.bpInfR .bpChip{justify-self:start}
+  .bpTitS{font-weight:600;font-size:12.5px;color:var(--bpM)}
   .bpChip{font-size:12px;font-weight:800;border-radius:6px;padding:3px 8px;white-space:nowrap}
   .bpChip.baja{background:#fde3e0;color:#8f1c13}.bpChip.pausa{background:#dfeaff;color:#1a3f9c}.bpChip.pausa2{background:#ebe2ff;color:#5426a3}.bpChip.hecho{background:#dcf3e4;color:#0b5c2c}
   .bpCop{border:0;background:none;font:inherit;color:inherit;padding:2px 4px;margin:0 -4px;border-radius:6px;cursor:copy;text-align:left;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
