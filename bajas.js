@@ -183,7 +183,7 @@
     var hy = hoy(), nCli = function(l){ var o = {}; l.forEach(function(x){ o[clave(x)] = 1; }); return Object.keys(o).length; };
     var tarde = g.atr.filter(function(x){ return x.desde < hy; }).length, conHoy = g.atr.length - tarde;
     var tAtr = plu(tarde, 'acto atrasado', 'actos atrasados') + ' de ' + plu(nCli(g.atr), 'cliente', 'clientes') + (conHoy ? ' <small class="bpTitS">(y ' + conHoy + ' de hoy de esos mismos clientes)</small>' : '');
-    var tHoy = plu(g.hoy.length, 'acto', 'actos') + ' para hoy de ' + plu(nCli(g.hoy), 'cliente', 'clientes');
+    var tHoy = 'Para hoy ' + plu(g.hoy.length, 'acto', 'actos') + ' de ' + plu(nCli(g.hoy), 'cliente', 'clientes');
     h += sec(tAtr, g.atr.length, tarjetas(g.atr, 'atr', g.prox), 'sAtr', '', true) + sec(tHoy, g.hoy.length, tarjetas(g.hoy, 'hoy', g.prox), 'sHoy', '', true);
     h += sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
     h += sec('Más adelante', g.prox.length, tarjetas(g.prox, 'prox'), 'sProx', 'No se puede marcar como hecho hasta que llegue su día.');
