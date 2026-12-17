@@ -232,11 +232,23 @@
   }
   var CARGANDO = false, ABIERTOS = {}; // informes desplegados: solo mientras no se sale de la sección
   function barra(){ return '<div class="bpCarga" role="status"><b>Cargando bajas y pausas…</b><span>Un momento, son unos segundos.</span><div class="bpBar"><i></i></div></div>'; }
+  // la cabecera se queda pegada justo donde empieza, sin saltar: se mide el hueco hasta el borde de lo que se desplaza
+  function scroller(el){ for(var p = el.parentElement; p; p = p.parentElement){ var o = getComputedStyle(p).overflowY; if((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p; } return null; }
+  function fijarTop(){
+    var v = vista(), t = v && v.querySelector('.bpTop'); if(!t || !v.offsetParent) return;
+    var sc = scroller(v), top0 = sc ? sc.getBoundingClientRect().top : 0, st = sc ? sc.scrollTop : (window.scrollY || 0);
+    var gap = Math.max(0, Math.round(v.getBoundingClientRect().top - top0 + st));
+    var bg = getComputedStyle(sc || D.body).backgroundColor; if(!bg || bg === 'rgba(0, 0, 0, 0)') bg = '#f6f7fb';
+    t.style.top = gap + 'px'; t.style.background = bg;
+    t.style.boxShadow = '0 -' + gap + 'px 0 0 ' + bg + ', 0 8px 10px -10px rgba(15,20,28,.25)';
+  }
+  window.addEventListener('resize', function(){ fijarTop(); });
   function pintar(){
     var v = vista(); if(!v) return;
     var M = esManu(), com = M || esJorge(), g = grupos(), n = g.atr.length + g.hoy.length; if(TAB === 'com' && !com) TAB = 'pend';
     var act = D.activeElement, foco = act && act.id === 'bpQ' ? act.selectionStart : -1;
     v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && TAB === 'pend') ? barra() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
+    fijarTop();
     if(TAB === 'hist' && ST && !H.cargado) buscar();
     if(foco >= 0){ var q = D.getElementById('bpQ'); if(q){ q.focus(); try{ q.setSelectionRange(foco, foco); }catch(e){} } }
   }
@@ -370,7 +382,6 @@
   #view-bajas *,#bpModal *{box-sizing:border-box}
   #view-bajas.bpOcu #bpCuerpo{opacity:.55;pointer-events:none}
   .bpTop{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin:0 0 18px;position:sticky;top:0;z-index:20;background:var(--bg,#f6f7fb);padding:10px 0;box-shadow:0 8px 10px -10px rgba(15,20,28,.25)}
-  #bpMov .bpTop{top:calc(-12px - env(safe-area-inset-top));background:#f6f7fb}
   .bpTop h2{margin:0;font-size:22px;letter-spacing:-.01em}
   .bpTopR{margin-left:auto;display:flex;gap:8px}
   .bpTabs{display:flex;gap:4px}
