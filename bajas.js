@@ -147,7 +147,7 @@
     var mios = {}; ST.pend.concat(ST.router).forEach(function(p){ if(clave(p) === clave(x)) mios[fold(p.prod)] = p; });
     var nb = inf.lin.filter(function(l){ return l.c; }).length;
     var kc = clave(x);
-    return '<details class="bpInf" data-k="' + esc(kc) + '"' + (CERRADOS[kc] ? '' : ' open') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
+    return '<details class="bpInf" data-k="' + esc(kc) + '"' + (ABIERTOS[kc] ? ' open' : '') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
       inf.lin.map(function(l){ var p = mios[fold(l.p)];
         return '<div class="bpInfR' + (l.c ? ' buena' : '') + '"><span class="bpInfP">' + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (p ? '<span class="bpChip ' + ACC[p.acc].c + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
   }
@@ -230,7 +230,7 @@
     h += sec('Pagos hechos', ST.pagos.length, '<div class="bpCard">' + ST.pagos.map(function(p){ return '<div class="bpFila"><div class="bpQue"><span class="bpPag">Pagado</span><b>' + fEs(p.fecha) + '</b><span class="bpCand">' + plu(p.actos, 'acto', 'actos') + ', del ' + fEs(p.desde) + ' al ' + fEs(p.hasta) + '</span></div><div class="bpBts"><b>' + eur(p.cent) + '</b><button class="bpB" data-a="verPago" data-id="' + p.id + '">' + (VERPAGO[p.id] ? 'Ocultar' : 'Ver actos') + '</button>' + (M ? '<button class="bpB rojo" data-a="anularPago" data-id="' + p.id + '">Anular</button>' : '') + '</div>' + (VERPAGO[p.id] ? '<div class="bpDet">' + (VERPAGO[p.id] === 1 ? 'Cargando…' : tablaHist(VERPAGO[p.id], true)) + '</div>' : '') + '</div>'; }).join('') + '</div>');
     return h;
   }
-  var CARGANDO = false, CERRADOS = {};
+  var CARGANDO = false, ABIERTOS = {}; // informes desplegados: solo mientras no se sale de la sección
   function barra(){ return '<div class="bpCarga" role="status"><b>Cargando bajas y pausas…</b><span>Un momento, son unos segundos.</span><div class="bpBar"><i></i></div></div>'; }
   function pintar(){
     var v = vista(); if(!v) return;
@@ -455,10 +455,10 @@
     var f = D.getElementById('view-fichar'); if(!f || !f.parentNode) return null;
     var v = D.createElement('div'); v.id = 'view-bajas'; v.className = 'hidden';
     v.addEventListener('click', clic); v.addEventListener('input', escribir);
-    v.addEventListener('toggle', function(e){ var d = e.target; if(d && d.classList && d.classList.contains('bpInf')){ if(d.open) delete CERRADOS[d.dataset.k]; else CERRADOS[d.dataset.k] = 1; } }, true);
+    v.addEventListener('toggle', function(e){ var d = e.target; if(d && d.classList && d.classList.contains('bpInf')){ if(d.open) ABIERTOS[d.dataset.k] = 1; else delete ABIERTOS[d.dataset.k]; } }, true);
     f.parentNode.insertBefore(v, f); return v;
   }
-  function abrir(){ CARGANDO = true; pintar(); cargar(); }
+  function abrir(){ ABIERTOS = {}; CARGANDO = true; pintar(); cargar(); }
   function montar(){
     if(window.PF_SUB){ clearInterval(tM); return; }
     if(!token()) return;                       // hasta que no hay sesión del panel principal no se pinta nada
