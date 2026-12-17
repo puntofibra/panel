@@ -238,10 +238,20 @@
 
   /* ---------- ventanas ---------- */
   function modal(html, cls){ cerrar(); var m = D.createElement('div'); m.id = 'bpModal'; m.innerHTML = '<div class="bpM ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div>'; D.body.appendChild(m); m.addEventListener('click', clic); return m; }
+  // pase del día de la contraseña de la bombilla 💡 (el mismo que usa Contratos)
+  function hoyApg(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function leerTk(){ try{ var o = JSON.parse(localStorage.getItem('pfApgTk') || 'null'); return (o && o.d === hoyApg() && o.tk) ? o.tk : ''; }catch(e){ return ''; } }
+  function guardarTk(tk){ try{ localStorage.setItem('pfApgTk', JSON.stringify({ d:hoyApg(), tk:tk })); }catch(e){} }
+  function quitarCon(id, tk){
+    if(OCUPADO) return; ocupar(true);
+    llamar('apiBpAccion', ['quitar', [id], { pass:tk }], function(r){ ocupar(false); poner(r); aviso('ok', 'Encargo quitado'); },
+      function(t){ ocupar(false); if(/contrase/i.test(t)){ try{ localStorage.removeItem('pfApgTk'); }catch(e){} } aviso('err', t); });
+  }
   function cerrar(){ var m = D.getElementById('bpModal'); if(m) m.remove(); PEG = null; }
   function preguntar(tit, txt, boton, ok, extra, rojo){
     var m = modal('<h3>' + tit + '</h3>' + (txt ? '<p>' + txt + '</p>' : '') + (extra || '') + '<div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button><button class="bpB ' + (rojo ? 'rojoF' : 'pri') + '" id="bpOk">' + boton + '</button></div>');
-    D.getElementById('bpOk').onclick = function(){ var e = ok(m); if(e) D.getElementById('bpErr').textContent = e; else cerrar(); };
+    D.getElementById('bpOk').onclick = function(){ var e = ok(m); if(e) D.getElementById('bpErr').textContent = e; else if(e !== '') cerrar(); };
+    m.querySelectorAll('input').forEach(function(i){ i.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); D.getElementById('bpOk').click(); } }); });
     var f = m.querySelector('textarea,input'); (f || D.getElementById('bpOk')).focus();
   }
   function abrirPegar(){
@@ -309,7 +319,21 @@
     if(a === 'deshacer') return accion('deshacer', [id], null, 'Vuelve a estar pendiente');
     if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + esc(x.prod), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
     if(a === 'nopudo') return preguntar('¿Por qué no has podido?', 'Seguirá pendiente y Manu verá el motivo.', 'Guardar motivo', function(m){ var t = m.querySelector('textarea').value.trim(); if(!t) return 'Escribe el motivo.'; accion('nopudo', [id], { motivo:t }, 'Motivo guardado'); }, '<textarea rows="3" maxlength="200" placeholder="Por ejemplo: la web de Simyo da error"></textarea>');
-    if(a === 'quitar') return preguntar('¿Quitar este encargo?', chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente), 'Quitar', function(){ accion('quitar', [id], null, 'Encargo quitado'); }, '', true);
+    if(a === 'quitar'){
+      var tk = leerTk(), txt = chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente);
+      if(tk) return preguntar('¿Quitar este encargo?', txt, 'Quitar', function(){ quitarCon(id, tk); }, '', true);
+      return preguntar('¿Quitar este encargo?', txt + '<br><br>Escribe la contraseña de la bombilla 💡. Hoy ya no te la volverá a pedir en este ordenador.', 'Quitar', function(m){
+        var p = m.querySelector('input').value, ok = D.getElementById('bpOk'), er = D.getElementById('bpErr');
+        if(!p) return 'Escribe la contraseña.';
+        ok.disabled = true; ok.textContent = 'Comprobando…';
+        try{ google.script.run.withSuccessHandler(function(r){
+            if(!r || !r.ok){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = (r && r.error) || 'Contraseña incorrecta'; m.querySelector('input').select(); return; }
+            var t = r.tk || p; if(r.tk) guardarTk(r.tk); cerrar(); quitarCon(id, t);
+          }).withFailureHandler(function(){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = 'Sin conexión, prueba otra vez'; }).apiApagadosEntrar(p);
+        }catch(e){ ok.disabled = false; ok.textContent = 'Quitar'; er.textContent = String(e && e.message || e); }
+        return '';
+      }, '<input type="password" autocomplete="off" placeholder="Contraseña" style="width:100%">', true);
+    }
     if(a === 'editar') return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + esc(x.prod), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('[type=text]').value }, 'Guardado'); },
       '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<input type="text" maxlength="300" value="' + esc(x.nota) + '"></label></div>');
     if(a === 'pagar'){
