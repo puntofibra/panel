@@ -100,7 +100,7 @@
   function poner(r){ ST = r; H.cargado = false; pill(); avisosLucas(); if(visible()) pintar(); }
   function cargar(callado){
     if(!token() || window.PF_SUB || pidiendo) return; pidiendo = true;
-    llamar('apiBpEstado', [], function(r){ pidiendo = false; if(OCUPADO) return; poner(r); }, function(t){ pidiendo = false; if(!callado){ aviso('err', t); var c = D.getElementById('bpCuerpo'); if(c && !ST) c.innerHTML = '<div class="bpVacio"><b>No se ha podido cargar</b><span>' + esc(t) + '</span><button class="bpB" data-a="recargar">Volver a intentar</button></div>'; } });
+    llamar('apiBpEstado', [], function(r){ pidiendo = false; CARGANDO = false; if(OCUPADO) return; poner(r); }, function(t){ pidiendo = false; CARGANDO = false; if(!callado){ aviso('err', t); var c = D.getElementById('bpCuerpo'); if(c && !ST) c.innerHTML = '<div class="bpVacio"><b>No se ha podido cargar</b><span>' + esc(t) + '</span><button class="bpB" data-a="recargar">Volver a intentar</button></div>'; } });
   }
   function accion(op, ids, d, bien){
     if(OCUPADO) return; ocupar(true);
@@ -113,7 +113,7 @@
   }
   function pill(){
     var g = grupos(), n = g.atr.length + g.hoy.length, t = String(n);
-    var e = D.getElementById('pillBajas'); if(e){ e.textContent = t; e.className = 'pill ' + (n ? (g.atr.length ? 'pillRed' : 'pillGreen') : 'pillGray'); }
+    var e = D.getElementById('pillBajas'); if(e && ST){ e.textContent = t; e.className = 'pill ' + (n ? (g.atr.length ? 'pillRed' : 'pillGreen') : 'pillGray'); }
     var m = D.getElementById('bpMovN'); if(m){ m.textContent = n ? t : ''; m.style.display = n ? '' : 'none'; }
   }
   // Lucas: un aviso al día de lo atrasado (Manu) o de lo que toca (Jorge), y en el momento si Jorge no ha podido con algo
@@ -214,11 +214,13 @@
     h += sec('Pagos hechos', ST.pagos.length, '<div class="bpCard">' + ST.pagos.map(function(p){ return '<div class="bpFila"><div class="bpQue"><span class="bpPag">Pagado</span><b>' + fEs(p.fecha) + '</b><span class="bpCand">' + plu(p.actos, 'acto', 'actos') + ', del ' + fEs(p.desde) + ' al ' + fEs(p.hasta) + '</span></div><div class="bpBts"><b>' + eur(p.cent) + '</b><button class="bpB" data-a="verPago" data-id="' + p.id + '">' + (VERPAGO[p.id] ? 'Ocultar' : 'Ver actos') + '</button>' + (M ? '<button class="bpB rojo" data-a="anularPago" data-id="' + p.id + '">Anular</button>' : '') + '</div>' + (VERPAGO[p.id] ? '<div class="bpDet">' + (VERPAGO[p.id] === 1 ? 'Cargando…' : tablaHist(VERPAGO[p.id], true)) + '</div>' : '') + '</div>'; }).join('') + '</div>');
     return h;
   }
+  var CARGANDO = false;
+  function barra(){ return '<div class="bpCarga" role="status"><b>Cargando bajas y pausas…</b><span>Un momento, son unos segundos.</span><div class="bpBar"><i></i></div></div>'; }
   function pintar(){
     var v = vista(); if(!v) return;
     var M = esManu(), com = M || esJorge(), g = grupos(), n = g.atr.length + g.hoy.length; if(TAB === 'com' && !com) TAB = 'pend';
     var act = D.activeElement, foco = act && act.id === 'bpQ' ? act.selectionStart : -1;
-    v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST ? '<div class="bpVacio"><span>Cargando…</span></div>' : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
+    v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && TAB === 'pend') ? barra() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
     if(TAB === 'hist' && ST && !H.cargado) buscar();
     if(foco >= 0){ var q = D.getElementById('bpQ'); if(q){ q.focus(); try{ q.setSelectionRange(foco, foco); }catch(e){} } }
   }
@@ -236,7 +238,7 @@
     var t = D.getElementById('bpPeg'); t.focus();
     function va(h, x){ var l = leerInforme(h, x, hoy()); if(!l.length){ D.getElementById('bpErr').textContent = 'No encuentro ninguna línea ni fibra en lo que has pegado. Tiene que ser el informe copiado como texto, no una captura.'; return false; } revisar(l); return true; }
     t.addEventListener('paste', function(e){ var c = e.clipboardData; if(!c) return; var ht = c.getData('text/html'), tx = c.getData('text/plain'); if(va(ht, tx)) e.preventDefault(); });
-    t.addEventListener('input', function(){ if(t.value.trim()) va('', t.value); });
+    var tIn = 0; t.addEventListener('input', function(){ clearTimeout(tIn); tIn = setTimeout(function(){ if(t.value.trim()) va('', t.value); }, 1200); });
   }
   function revisar(l){
     modal('', 'gr'); PEG = { l:l, desde:hoy(), conf:false };
@@ -281,7 +283,7 @@
     var a = b.dataset.a, id = b.dataset.id, v = b.dataset.v, x = id && ST ? ST.pend.concat(ST.hechosHoy, ST.router).filter(function(i){ return i.id === id; })[0] : null, p;
     if(a === 'copiar') return copiar(b);
     if(a === 'cerrar') return cerrar();
-    if(a === 'recargar') return cargar();
+    if(a === 'recargar'){ CARGANDO = true; pintar(); return cargar(); }
     if(a === 'tab'){ TAB = v; return pintar(); }
     if(a === 'pegar') return abrirPegar();
     if(a === 'guardarPeg') return guardarPeg(b);
@@ -345,6 +347,10 @@
   .bpCop:hover{background:#e9edf5}.bpCop.num{font-weight:800;font-size:15px}.bpCop.fib{font-weight:700}.bpCop.doc{color:#37404d;font-size:13px}.bpCop.ok{background:#dcf3e4}.bpCop.ok::after{content:" copiado";font-weight:600;font-size:12px;color:#0b5c2c}
   .bpFib{min-width:0}.bpFib i{font-style:normal;color:var(--bpM);margin-right:4px}
   .bpTarde{color:var(--bpR);font-weight:700;font-size:12.5px}.bpCand{color:var(--bpM);font-size:12.5px}.bpPag{color:#0b5c2c;font-weight:800;font-size:12.5px}.bpEsp{color:#8a5200;font-weight:700;font-size:12.5px}
+  .bpCarga{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 20px;background:#fff;border:1px solid var(--bpL);border-radius:12px;color:var(--bpM);text-align:center}.bpCarga b{color:#161b22;font-size:16px}
+  .bpBar{width:min(320px,80%);height:6px;border-radius:9px;background:#e6e9ef;overflow:hidden;margin-top:8px}.bpBar i{display:block;width:40%;height:100%;border-radius:9px;background:var(--bpA);animation:bpBar 1.1s ease-in-out infinite}
+  @keyframes bpBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+  @media(prefers-reduced-motion:reduce){.bpBar i{animation:none;width:100%;opacity:.5}}
   .bpVacio{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:44px 20px;background:#fff;border:1px dashed #cfd4dc;border-radius:12px;color:var(--bpM);margin-bottom:26px}.bpVacio b{color:#161b22;font-size:16px}
   .bpBus{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
   #view-bajas #bpQ{flex:1 1 320px;min-width:0;font:inherit;font-size:16px;padding:11px 14px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:#161b22}#view-bajas #bpQ:focus{outline:3px solid #cfe0ff;border-color:var(--bpA)}
@@ -388,7 +394,7 @@
     v.addEventListener('click', clic); v.addEventListener('input', escribir);
     f.parentNode.insertBefore(v, f); return v;
   }
-  function abrir(){ pintar(); cargar(); }
+  function abrir(){ CARGANDO = true; pintar(); cargar(); }
   function montar(){
     if(window.PF_SUB){ clearInterval(tM); return; }
     if(!token()) return;                       // hasta que no hay sesión del panel principal no se pinta nada
@@ -396,15 +402,14 @@
     clearInterval(tM);
     var st = D.createElement('style'); st.id = 'bpCss'; st.textContent = CSS; D.head.appendChild(st);
     var b = D.createElement('div'); b.className = 'navBtn navPro'; b.id = 'navBajas'; b.dataset.view = 'bajas';
-    b.innerHTML = '<span>BAJAS Y PAUSAS</span><span class="pill pillGray" id="pillBajas">0</span>';
+    b.innerHTML = '<span>BAJAS Y PAUSAS</span><span class="pill" id="pillBajas"></span>';
     b.addEventListener('click', function(){ goView('bajas'); });
     var ref = nav.querySelector('.navBtn[data-view="contratos"]'); nav.insertBefore(b, ref ? ref.nextSibling : null);
     var antes = goView;
     goView = function(n){ if(n === 'bajas' && window.PF_SUB) return; antes.apply(this, arguments); var v = vista(); if(v) v.classList.toggle('hidden', n !== 'bajas'); if(n === 'bajas') abrir(); };
     D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('bpModal') && !PEG) cerrar(); });
-    cargar(true);
+    // no se descarga nada al entrar en el panel: solo cuando alguien abre la sección (y mientras está abierta)
     setInterval(function(){ if(visible() && !OCUPADO && !D.getElementById('bpModal') && D.visibilityState === 'visible' && TAB !== 'hist') cargar(true); }, 30000);
-    setInterval(function(){ if(!visible() && !OCUPADO) cargar(true); }, 180000);
     var nm = 0, tm = setInterval(function(){ if(montarMovil() || ++nm > 60) clearInterval(tm); }, 1000);
   }
   // formato móvil: botón en la cabecera que abre la sección a pantalla completa
