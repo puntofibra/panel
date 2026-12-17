@@ -369,7 +369,8 @@
   #view-bajas{padding-bottom:90px;max-width:1180px}
   #view-bajas *,#bpModal *{box-sizing:border-box}
   #view-bajas.bpOcu #bpCuerpo{opacity:.55;pointer-events:none}
-  .bpTop{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin-bottom:18px}
+  .bpTop{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin:0 0 18px;position:sticky;top:0;z-index:20;background:var(--bg,#f6f7fb);padding:10px 0;box-shadow:0 8px 10px -10px rgba(15,20,28,.25)}
+  #bpMov .bpTop{top:calc(-12px - env(safe-area-inset-top));background:#f6f7fb}
   .bpTop h2{margin:0;font-size:22px;letter-spacing:-.01em}
   .bpTopR{margin-left:auto;display:flex;gap:8px}
   .bpTabs{display:flex;gap:4px}
