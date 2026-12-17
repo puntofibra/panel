@@ -24,6 +24,7 @@
   function llamar(fn, args, ok, mal){
     try{
       var r = google.script.run.withSuccessHandler(function(x){ if(x && x.ok) ok(x); else (mal || fallo)((x && x.error) || 'No se ha podido hacer'); }).withFailureHandler(function(e){ (mal || fallo)('No hay conexión con el servidor. Vuelve a intentarlo.'); });
+      if(typeof r[fn] !== 'function') return (mal || fallo)('Hay una versión nueva del panel. Recarga la página.');
       r[fn].apply(r, [token()].concat(args || []));
     }catch(e){ (mal || fallo)(String(e && e.message || e)); }
   }
@@ -309,7 +310,7 @@
   /* ---------- montaje ---------- */
   var ICO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#5aa9ff"/><stop offset="1" stop-color="#1b62d8"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#ff6b5e"/><stop offset="1" stop-color="#d3261c"/></linearGradient></defs><rect x="5" y="6" width="42" height="42" rx="11" fill="url(#a)"/><rect x="16" y="16" width="7" height="22" rx="2.5" fill="#fff"/><rect x="29" y="16" width="7" height="22" rx="2.5" fill="#fff"/><circle cx="45" cy="45" r="15" fill="url(#b)" stroke="#fff" stroke-width="3"/><path d="M39.5 39.5l11 11M50.5 39.5l-11 11" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>');
   var CSS = `
-  .nav .navBtn.navPro#navBajas::before{left:4.4%;top:15%;width:11.6%;height:68%;background:url("${ICO}") center/contain no-repeat!important;mix-blend-mode:normal}
+  .nav .navBtn.navPro#navBajas::before{left:3%;top:8%;width:14.4%;height:80%;background:url("${ICO}") center/contain no-repeat!important;mix-blend-mode:normal}
   .nav .navBtn.navPro#navBajas>span:first-child{letter-spacing:.01em}
   #view-bajas,#bpModal{--bpV:#0f7a3c;--bpR:#b42318;--bpA:#1d4ed8;--bpM:#5b6472;--bpL:#e2e5ea;color:#161b22;font-family:var(--font,system-ui,sans-serif);font-size:14px;line-height:1.45}
   #view-bajas{padding-bottom:90px;max-width:1180px}
