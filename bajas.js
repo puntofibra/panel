@@ -264,18 +264,28 @@
   function revisar(l){
     modal('', 'gr'); PEG = { l:l, desde:hoy(), conf:false };
     l.forEach(function(c){ c.lin.forEach(function(x){ if(x.acc && !x.desde) x.desde = hoy(); });
-      if(c.doc) llamar('apiBpHistorial', [{ q:c.doc }], function(r){ if(!PEG || PEG.l !== l) return; c.lin.forEach(function(x){ x.prev = r.items.filter(function(i){ return fold(i.prod) === fold(x.prod); }).slice(0, 3); }); guardarCampos(); pintaPeg(); }, function(){}); });
+      if(c.doc || c.cliente) llamar('apiBpHistorial', [{ q:c.doc || c.cliente }], function(r){ if(!PEG || PEG.l !== l) return; c.lin.forEach(function(x){ x.prev = r.items.filter(function(i){ return fold(i.prod) === fold(x.prod); }).slice(0, 3); }); c.lin.forEach(function(x){ var m = malHecho(x); if(m && x.acc === m.acc && !x.nota) x.nota = 'Repetir: ' + (m.acc === 'BAJA' ? 'la baja' : 'la pausa') + ' marcada como hecha el ' + fEs(m.hecho.slice(0, 10)) + ' no se hizo bien'; }); guardarCampos(); pintaPeg(); }, function(){}); });
     pintaPeg();
+  }
+  // una línea móvil que Jorge ya dio de baja (o pausó) y que en el informe nuevo sigue saliendo igual: no se hizo bien
+  function malHecho(x){
+    var h = (x.prev || []).filter(function(p){ return p.estado === 'HECHO'; })[0], e = estCls(x.est);
+    if(!h || !x.est || x.tipo === 'FIBRA') return null; // las fibras tardan días en desaparecer: solo se vigilan las líneas
+    if(h.acc === 'BAJA' && e !== 'baj') return h;
+    if(h.acc !== 'BAJA' && e === 'act') return h;
+    return null;
   }
   function marcados(){ var r = []; PEG.l.forEach(function(c){ c.lin.forEach(function(x){ if(x.acc) r.push({ c:c, x:x }); }); }); return r; }
   function guardarCampos(){ var m = D.getElementById('bpModal'); if(!m || !PEG) return; var g = m.querySelector('#bpDesde'); if(g && g.value) PEG.desde = g.value; m.querySelectorAll('[data-k]').forEach(function(i){ var p = i.dataset.k.split('.'); PEG.l[p[0]].lin[p[1]][p[2]] = i.value; }); }
   function pintaPeg(){
     var m = D.querySelector('#bpModal .bpM'); if(!m || !PEG) return; var sc = m.querySelector('.bpMS'), y = sc ? sc.scrollTop : 0, n = marcados().length;
-    m.innerHTML = '<div class="bpMH"><div><h3>¿Qué le encargas a Jorge?</h3><p class="bpSub" style="margin:2px 0 0">Elige qué hacer con cualquier línea o fibra, ponga algo en la nota o no. Lo que dejes sin marcar no se le encarga.</p></div><label>A partir del día <input type="date" id="bpDesde" value="' + PEG.desde + '"></label></div><div class="bpMS">' + PEG.l.map(function(c, ci){
+    var nMal = 0; PEG.l.forEach(function(c){ c.lin.forEach(function(x){ if(malHecho(x)) nMal++; }); });
+    m.innerHTML = (nMal ? '<div class="bpMalT">⚠️ ' + (nMal === 1 ? 'Hay 1 línea que se dio por hecha y sigue saliendo. Revísala abajo, en rojo.' : 'Hay ' + nMal + ' líneas que se dieron por hechas y siguen saliendo. Revísalas abajo, en rojo.') + '</div>' : '') + '<div class="bpMH"><div><h3>¿Qué le encargas a Jorge?</h3><p class="bpSub" style="margin:2px 0 0">Elige qué hacer con cualquier línea o fibra, ponga algo en la nota o no. Lo que dejes sin marcar no se le encarga.</p></div><label>A partir del día <input type="date" id="bpDesde" value="' + PEG.desde + '"></label></div><div class="bpMS">' + PEG.l.map(function(c, ci){
       return '<div class="bpCard"><div class="bpCli"><div>' + cabCli(c) + '</div><div class="bpSeg"><span>Todas las líneas</span>' + [['PAUSA', 'Pausar'], ['PAUSA2', '2ª pausa'], ['BAJA', 'Baja'], ['', 'Nada']].map(function(o){ return '<button data-a="todas" data-v="' + ci + '.' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         c.lin.map(function(x, i){
           var k = ci + '.' + i;
-          return '<div class="bpFila bpPL ' + (x.acc ? 'si' : '') + (x.delCli ? ' cli' : '') + '"><div class="bpPP"><b>' + esc(x.prod) + '</b>' + (x.delCli ? '<em class="bpBuena">Línea buena</em>' : '') + (x.est ? '<span class="bpEst ' + estCls(x.est) + '">' + esc(x.est) + '</span>' : '') + '<small>' + [x.tarifa && x.tarifa !== '—' ? x.tarifa : '', x.precio, x.alta].filter(Boolean).map(esc).join(' · ') + (x.txt ? ' · Nota: ' + esc(x.txt) : '') + '</small>' + (x.prev || []).map(function(p){ return '<small class="pv">' + (p.estado === 'HECHO' ? ACC[p.acc].h + ' hecha el ' + fEs(p.hecho.slice(0, 10)) : 'Ya encargado: ' + ACC[p.acc].t.toLowerCase() + ' desde el ' + fEs(p.desde)) + '</small>'; }).join('') + '</div>' +
+          var mh = malHecho(x);
+          return '<div class="bpFila bpPL ' + (x.acc ? 'si' : '') + (x.delCli ? ' cli' : '') + (mh ? ' mal' : '') + '">' + (mh ? '<div class="bpMal">⚠️ ' + (mh.acc === 'BAJA' ? 'Se pidió dar de baja' : 'Se pidió ' + (mh.acc === 'PAUSA2' ? 'la 2ª pausa' : 'pausar')) + ' desde el ' + fEs(mh.desde) + ' y Jorge la marcó como hecha el ' + fEs(mh.hecho) + ', pero sigue saliendo ' + esc(x.est.toLowerCase()) + '. ' + (mh.acc === 'BAJA' ? 'No debería estar aquí.' : 'Debería estar pausada.') + '</div>' : '') + '<div class="bpPP"><b>' + esc(x.prod) + '</b>' + (x.delCli ? '<em class="bpBuena">Línea buena</em>' : '') + (x.est ? '<span class="bpEst ' + estCls(x.est) + '">' + esc(x.est) + '</span>' : '') + '<small>' + [x.tarifa && x.tarifa !== '—' ? x.tarifa : '', x.precio, x.alta].filter(Boolean).map(esc).join(' · ') + (x.txt ? ' · Nota: ' + esc(x.txt) : '') + '</small>' + (x.prev || []).map(function(p){ return '<small class="pv">' + (p.estado === 'HECHO' ? ACC[p.acc].h + ' hecha el ' + fEs(p.hecho.slice(0, 10)) : 'Ya encargado: ' + ACC[p.acc].t.toLowerCase() + ' desde el ' + fEs(p.desde)) + '</small>'; }).join('') + '</div>' +
             '<div class="bpSeg ac">' + ['PAUSA', 'PAUSA2', 'BAJA'].map(function(a){ return '<button data-a="poner" data-v="' + k + '.' + a + '" class="' + ACC[a].c + (x.acc === a ? ' on' : '') + '">' + (a === 'PAUSA2' ? '2ª pausa' : a === 'BAJA' ? 'Baja' : 'Pausar') + '</button>'; }).join('') + '</div>' +
             '<div class="bpPD">' + (x.acc ? '<input type="date" data-k="' + k + '.desde" value="' + esc(x.desde) + '" aria-label="A partir del día"><input type="text" data-k="' + k + '.nota" value="' + esc(x.nota) + '" maxlength="300" placeholder="Nota para Jorge">' : '') + '</div></div>';
         }).join('') + '</div>';
@@ -379,7 +389,7 @@
   .bpLuego{padding:8px 14px;border-top:1px solid #eef0f3;color:var(--bpM);font-size:12.5px}
   .bpFila.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}
   .bpBuena{font-style:normal;font-size:12px;font-weight:800;color:#0b6b2e;background:#c9f0d5;border-radius:6px;padding:2px 7px;white-space:nowrap}.bpBuenaT{color:#0b6b2e}
-  .bpEst{font-size:12px;font-weight:800;white-space:nowrap;margin-left:6px}.bpEst.act{color:#0f7a3c}.bpEst.pau{color:#b42318}.bpEst.baj{color:#5b6472;text-decoration:line-through}.bpEst.otr{color:#8a5200}
+  .bpEst{font-size:12px;font-weight:800;white-space:nowrap;margin-left:6px}.bpEst.act{color:#0f7a3c}.bpEst.pau{color:#b42318}.bpEst.baj{color:#37404d}.bpEst.otr{color:#8a5200}
   .bpInf{border-top:1px solid #eef0f3}.bpInf summary{cursor:pointer;padding:9px 14px;font-weight:700;font-size:13px;color:#37404d;list-style-position:inside}.bpInf summary span{font-weight:500;color:var(--bpM);margin-left:4px}
   .bpInfL{padding:0 14px 10px}.bpInfR{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 80px 74px;gap:8px;align-items:center;padding:5px 8px;border-radius:7px;font-size:13px}.bpInfR+.bpInfR{border-top:1px solid #f1f2f5}
   .bpInfR.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}.bpInfP{overflow-wrap:anywhere}.bpInfP i{font-style:normal;color:var(--bpM)}.bpInfD{color:var(--bpM);font-size:12px}.bpInfR .bpEst{margin:0}.bpInfR .bpChip{justify-self:start}
@@ -415,6 +425,8 @@
   .bpForm{display:grid;gap:10px}.bpForm label{display:grid;gap:4px;font-size:13px;font-weight:600}
   .bpErr{color:var(--bpR);font-weight:600;font-size:13px;padding-top:8px}.bpErr:empty{display:none}
   .bpMB{display:flex;justify-content:flex-end;gap:8px;padding-top:14px}
+  .bpPL.mal{background:#fef1f0;box-shadow:inset 4px 0 0 #b42318}.bpMal{grid-column:1/-1;font-size:13px;font-weight:700;color:#8f1c13}
+  .bpMalT{background:#b42318;color:#fff;font-weight:700;border-radius:10px;padding:10px 14px;margin-bottom:12px}
   .bpPL{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,340px)}.bpPL.si{background:#f5f9ff}.bpPL.cli{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}.bpPL.cli.si{background:#dff3e6}
   .bpPP{min-width:0;overflow-wrap:anywhere}.bpPP b{font-variant-numeric:tabular-nums;margin-right:8px}.bpPP small{display:block;color:var(--bpM);font-size:12px}.bpPP small.pv{color:#8a5200;font-weight:600}
   .bpPD{display:flex;gap:6px}.bpPD input[type=text]{flex:1}
