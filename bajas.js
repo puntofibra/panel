@@ -465,6 +465,7 @@
     .bpInfR{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.bpInfD{grid-column:1}
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
+  @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child{min-width:112px;box-sizing:border-box;text-align:center}.bpFila>.bpNota,.bpFila>.bpMot{margin-left:122px;flex-basis:calc(100% - 122px)}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
 
   function crearVista(){
