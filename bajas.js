@@ -358,7 +358,7 @@
     if(a === 'recargar'){ CARGANDO = true; pintar(); return cargar(); }
     if(a === 'tab'){ TAB = v; return pintar(); }
     if(a === 'pegar') return abrirPegar();
-    if(a === 'editarCli') return editarCli(x);
+    if(a === 'editarCli') return leerTk() ? editarCli(x) : conClave('Editar encargos', esc(x.cliente), 'Entrar', 'SOLO MANU PUEDE EDITAR INFORMES', false, function(){ editarCli(x); });
     if(a === 'guardarPeg') return guardarPeg(b);
     if(a === 'poner'){ guardarCampos(); p = v.split('.'); var li = PEG.l[p[0]].lin[p[1]]; li.acc = li.acc === p[2] ? '' : p[2]; if(li.acc && !li.desde) li.desde = PEG.desde; if(!li.acc) li.desde = ''; PEG.conf = false; return pintaPeg(); }
     if(a === 'todas'){ guardarCampos(); p = v.split('.'); PEG.l[p[0]].lin.forEach(function(l){ if(l.tipo === 'FIBRA' || (l.delCli && p[1])) return; l.acc = p[1]; l.desde = p[1] ? (l.desde || PEG.desde) : ''; }); PEG.conf = false; return pintaPeg(); }
