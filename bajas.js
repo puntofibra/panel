@@ -4,6 +4,8 @@
   if(window.__PF_BAJAS) return; window.__PF_BAJAS = 1;
   var D = document, ST = null, TAB = 'pend', OCUPADO = false, H = { q:'', acc:'', items:[], total:0, cargado:false }, PEG = null, VERPAGO = {}, tBusca = 0, nBusca = 0, pidiendo = false;
   var ACC = { BAJA:{ t:'Dar de baja', h:'Baja', c:'baja' }, PAUSA:{ t:'Pausar', h:'Pausa', c:'pausa' }, PAUSA2:{ t:'Pausar 2ª vez', h:'2ª pausa', c:'pausa2' } };
+  // compañías: los informes pegados son siempre de Simyo; las demás se encargan con un formulario y van en prod como «O2 · encargo 20/12 00:45»
+  var CIAS = { SIMYO:['#fbbf24','#111'], FINETWORK:['#a855f7','#fff'], PTV:['#14b8a6','#fff'], DIGI:['#0ea5e9','#fff'], O2:['#2563eb','#fff'], LOWI:['#22c55e','#fff'], PEPEPHONE:['#ef4444','#fff'], MASMOVIL:['#facc15','#111'], JAZZTEL:['#f472b6','#111'] };
   var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
@@ -134,10 +136,14 @@
   }
 
   /* ---------- pintar ---------- */
+  function ciaDe(t){ var f = String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); return f && f !== 'simyo' && CIAS[f.toUpperCase()] ? f.toUpperCase() : ''; }
+  function otra(x){ var m = /^([A-Z0-9]+) · encargo\b/.exec(String(x && x.prod || '')); return m && CIAS[m[1]] && m[1] !== 'SIMYO' ? m[1] : ''; }
+  function capCia(c){ var k = CIAS[c] || CIAS.SIMYO; return '<span class="bpCia" style="background:' + k[0] + ';color:' + k[1] + '">' + c + '</span>'; }
+  function ciasDe(l){ var o = {}, r = []; l.forEach(function(x){ var c = otra(x) || 'SIMYO'; if(!o[c]){ o[c] = 1; r.push(c); } }); return r; }
   function chip(a){ var x = ACC[a] || ACC.PAUSA; return '<span class="bpChip ' + x.c + '">' + x.t + '</span>'; }
   function cop(t, cls){ return '<button class="bpCop ' + (cls || '') + '" data-a="copiar" data-v="' + esc(t) + '" title="Copiar">' + esc(t) + '</button>'; }
-  function prodHtml(x){ return x.tipo === 'FIBRA' ? '<span class="bpFib"><i>Fibra</i> ' + cop(x.prod.replace(/^fibra\s*-\s*/i, ''), 'fib') + '</span>' : cop(x.prod, 'num'); }
-  function cabCli(x){ return '<div class="bpCliT"><b>' + esc(x.cliente || 'Sin nombre') + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + '</div><div class="bpCliS">' + esc(x.dir || '') + (x.cuenta ? ' <span>Cuenta ****' + esc(x.cuenta) + '</span>' : '') + '</div>'; }
+  function prodHtml(x){ if(otra(x)) return capCia(otra(x)) + '<span class="bpOtraP">según la nota</span>'; return x.tipo === 'FIBRA' ? '<span class="bpFib"><i>Fibra</i> ' + cop(x.prod.replace(/^fibra\s*-\s*/i, ''), 'fib') + '</span>' : cop(x.prod, 'num'); }
+  function cabCli(x, cias){ return '<div class="bpCliT"><b>' + esc(x.cliente || 'Sin nombre') + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + (cias || ['SIMYO']).map(capCia).join('') + '</div><div class="bpCliS">' + esc(x.dir || '') + (x.cuenta ? ' <span>Cuenta ****' + esc(x.cuenta) + '</span>' : '') + '</div>'; }
   function porCliente(l){ var o = {}, r = []; l.forEach(function(x){ var k = clave(x); if(!o[k]){ o[k] = []; r.push(o[k]); } o[k].push(x); }); return r; }
   // cada cliente sale una sola vez: lo de hoy y lo atrasado van juntos, aunque se encargara en días distintos
   function clave(x){ return fold(x.doc).replace(/[^a-z0-9]/g, '') || ('n:' + fold(x.cliente).replace(/\s+/g, ' ').trim()); }
@@ -162,7 +168,7 @@
     var M = esManu();
     return porCliente(l.slice().sort(function(a, b){ return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; })).map(function(c){
       var ids = c.map(function(x){ return x.id; }).join(',');
-      return '<div class="bpCard ' + modo + '"><div class="bpCli"><div>' + cabCli(c[0]) + '</div><span class="bpCliB">' + (modo !== 'prox' && c.length > 1 ? '<button class="bpB ok" data-a="hechoTodo" data-id="' + ids + '" data-n="' + c.length + '">Hecho todo (' + c.length + ')</button>' : '') + (M ? '<button class="bpB" data-a="editarCli" data-id="' + c[0].id + '">Editar</button>' : '') + '</span></div>' +
+      return '<div class="bpCard ' + modo + '"><div class="bpCli"><div>' + cabCli(c[0], ciasDe(c)) + '</div><span class="bpCliB">' + (modo !== 'prox' && c.length > 1 ? '<button class="bpB ok" data-a="hechoTodo" data-id="' + ids + '" data-n="' + c.length + '">Hecho todo (' + c.length + ')</button>' : '') + (M ? '<button class="bpB" data-a="editarCli" data-id="' + c[0].id + '">Editar</button>' : '') + '</span></div>' +
         c.map(function(x){
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
@@ -288,17 +294,41 @@
     var f = m.querySelector('textarea,input'); (f || D.getElementById('bpOk')).focus();
   }
   function abrirPegar(){
-    modal('<h3>Pegar informe</h3><p>Copia el informe del cliente y pégalo aquí con Ctrl+V. Puedes pegar varios clientes a la vez.</p><textarea id="bpPeg" rows="7" placeholder="Pega aquí el informe"></textarea><div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button></div>');
+    modal('<h3>Pegar informe</h3><p>Copia el informe del cliente y pégalo aquí con Ctrl+V. Puedes pegar varios clientes a la vez. Si es de otra compañía, escribe su nombre (O2, Digi, Lowi, Finetwork, PTV, Pepephone, Masmovil o Jazztel).</p><textarea id="bpPeg" rows="7" placeholder="Pega aquí el informe"></textarea><div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button></div>');
     var t = D.getElementById('bpPeg'); t.focus();
-    function va(h, x){ var l = leerInforme(h, x, hoy()); if(!l.length){ D.getElementById('bpErr').textContent = 'No encuentro ninguna línea ni fibra en lo que has pegado. Tiene que ser el informe copiado como texto, no una captura.'; return false; } revisar(l); return true; }
+    function va(h, x){ var ci = ciaDe(x || ''); if(ci && String(x).trim().length < 15){ formOtra(ci); return true; } var l = leerInforme(h, x, hoy()); if(!l.length){ D.getElementById('bpErr').textContent = 'No encuentro ninguna línea ni fibra en lo que has pegado. Tiene que ser el informe copiado como texto, no una captura.'; return false; } revisar(l); return true; }
     t.addEventListener('paste', function(e){ var c = e.clipboardData; if(!c) return; var ht = c.getData('text/html'), tx = c.getData('text/plain'); if(va(ht, tx)) e.preventDefault(); });
     var tIn = 0; t.addEventListener('input', function(){ clearTimeout(tIn); tIn = setTimeout(function(){ if(t.value.trim()) va('', t.value); }, 1200); });
+    t.addEventListener('keydown', function(e){ if(e.key === 'Enter' && ciaDe(t.value) && t.value.trim().length < 15){ e.preventDefault(); clearTimeout(tIn); formOtra(ciaDe(t.value)); } });
+  }
+  // encargo de otra compañía (no Simyo): formulario a mano; la nota dice qué hacer y desde cuándo
+  function formOtra(ci){
+    modal('<h3 style="display:flex;align-items:center;gap:8px">Encargo ' + capCia(ci) + '</h3><div class="bpForm bpFOtra"><label>Nombre del cliente<input type="text" id="boNom" maxlength="120"></label><label>Documento<input type="text" id="boDoc" maxlength="20"></label><label>Dirección<input type="text" id="boDir" maxlength="200"></label><label>Número de cuenta<input type="text" id="boCta" maxlength="40"></label><label>Notas (qué hay que hacer y desde cuándo)<textarea id="boNota" rows="4" maxlength="300" placeholder="Por ejemplo: dar de baja la fibra y las 2 líneas el 15 de enero"></textarea></label><div class="bpSub" id="boVer"></div></div><div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button><button class="bpB pri" id="boOk">Guardar encargo</button></div>', 'gr');
+    var g = function(i){ return D.getElementById(i); };
+    function calc(){ var t = g('boNota').value.trim(), n = leerNota(t, hoy()); return { acc:n.acc || 'BAJA', desde:n.desde || hoy(), tipo:/fibra/i.test(t) ? 'FIBRA' : 'LINEA', nota:t }; }
+    function ver(){ var c = calc(); g('boVer').innerHTML = c.nota ? 'Se encargará: ' + chip(c.acc) + ' a partir del <b>' + fEs(c.desde) + '</b>' : ''; }
+    g('boNota').addEventListener('input', ver); g('boNom').focus();
+    g('boOk').onclick = function(){
+      var b = this, er = g('bpErr'), c = calc(), nom = g('boNom').value.trim(), doc = g('boDoc').value.trim().toUpperCase().replace(/\s+/g, '');
+      if(!nom) return er.textContent = 'Pon el nombre del cliente.';
+      if(!doc) return er.textContent = 'Pon el documento del cliente.';
+      if(!c.nota) return er.textContent = 'Escribe en las notas qué hay que hacer.';
+      var d = new Date(), prod = ci + ' · encargo ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      b.disabled = true; b.textContent = 'Guardando…'; er.textContent = '';
+      llamar('apiBpCrear', [[{ cliente:nom, doc:doc, cuenta:g('boCta').value.replace(/\D/g, '').slice(-4), dir:g('boDir').value.trim(), prod:prod, tipo:c.tipo, precio:'', alta:'', acc:c.acc, desde:c.desde, nota:c.nota }], []],
+        function(r){ cerrar(); TAB = 'pend'; poner(r); aviso('ok', 'Encargo de ' + ci + ' guardado'); },
+        function(t){ b.disabled = false; b.textContent = 'Volver a intentar'; er.textContent = t; });
+    };
+  }
+  function cambiar(x){
+    return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [x.id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('textarea').value }, 'Guardado'); },
+      '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<textarea rows="3" maxlength="300">' + esc(x.nota) + '</textarea></label></div>');
   }
   // Editar desde la tarjeta: abre los servicios del último informe del cliente para encargarle a Jorge alguno más
   function editarCli(x){
     if(!x) return;
     var inf = ST && ST.informes && ST.informes[clave(x)];
-    if(!inf || !inf.lin || !inf.lin.length) return aviso('err', 'No hay informe guardado de este cliente. Pega su informe para encargar más cosas.');
+    if(!inf || !inf.lin || !inf.lin.length){ var o = otra(x) ? x : ST.pend.filter(function(p){ return clave(p) === clave(x) && otra(p); })[0]; if(o) return cambiar(o); return aviso('err', 'No hay informe guardado de este cliente. Pega su informe para encargar más cosas.'); }
     revisar([{ cliente:x.cliente || '', doc:x.doc || '', cuenta:x.cuenta || '', dir:x.dir || '', lin:inf.lin.map(function(l){ return { prod:l.p, tipo:l.t === 'F' ? 'FIBRA' : 'LINEA', delCli:!!l.c, tarifa:l.ta || '', precio:l.pr || '', alta:l.a || '', est:l.e || '', txt:'', hecho:false, acc:'', desde:'', nota:'' }; }) }]);
   }
   function revisar(l){
@@ -368,11 +398,10 @@
     if(a === 'hecho') return accion('hecho', [id], null, x && x.acc === 'BAJA' && x.tipo === 'FIBRA' ? 'Hecho. Cuando recojas el router, márcalo en «Routers por recoger».' : 'Hecho');
     if(a === 'hechoTodo') return preguntar('¿Están hechos los ' + b.dataset.n + '?', 'Se marcarán todos los encargos de este cliente que salen en esta tarjeta.', 'Sí, todos hechos', function(){ accion('hecho', id.split(','), null, 'Hecho'); });
     if(a === 'deshacer') return accion('deshacer', [id], null, 'Vuelve a estar pendiente');
-    if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + esc(x.prod), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
+    if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
     if(a === 'nopudo') return preguntar('¿Por qué no has podido?', 'Seguirá pendiente y Manu verá el motivo.', 'Guardar motivo', function(m){ var t = m.querySelector('textarea').value.trim(); if(!t) return 'Escribe el motivo.'; accion('nopudo', [id], { motivo:t }, 'Motivo guardado'); }, '<textarea rows="3" maxlength="200" placeholder="Por ejemplo: la web de Simyo da error"></textarea>');
-    if(a === 'quitar') return conClave('¿Eliminar este encargo?', chip(x.acc) + ' ' + esc(x.prod) + '<br>' + esc(x.cliente), 'Eliminar', 'SOLO MANU PUEDE ELIMINAR INFORMES', true, function(tk){ quitarCon(id, tk); });
-    if(a === 'editar') return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + esc(x.prod), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('[type=text]').value }, 'Guardado'); },
-      '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<input type="text" maxlength="300" value="' + esc(x.nota) + '"></label></div>');
+    if(a === 'quitar') return conClave('¿Eliminar este encargo?', chip(x.acc) + ' ' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '<br>' + esc(x.cliente), 'Eliminar', 'SOLO MANU PUEDE ELIMINAR INFORMES', true, function(tk){ quitarCon(id, tk); });
+    if(a === 'editar') return cambiar(x);
     if(a === 'pagar'){
       var l = ST.sinPagar.filter(function(i){ return !v || i.ganado.slice(0, 7) === v; }), c = suma(l);
       return conClave('¿Le has pagado ' + eur(c) + ' a Jorge?', plu(l.length, 'acto', 'actos') + (v ? ' de ' + mesNom(v) : '') + '. ' + detalle(l) + '.<br>Quedarán como pagados con fecha de hoy y no volverán a sumar.', 'Sí, marcar como pagado', 'SOLO MANU PUEDE MARCAR PAGOS', false, function(tk){ ocupar(true); llamar('apiBpPagar', [l.map(function(i){ return i.id; }), c, tk], function(r){ ocupar(false); poner(r); aviso('ok', eur(c) + ' marcados como pagados'); }, malClave); });
@@ -473,6 +502,7 @@
     .bpInfR{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.bpInfD{grid-column:1}
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
+  .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
   .bpCliB{display:flex;align-items:center;gap:8px;margin-left:auto}
   @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child{min-width:112px;box-sizing:border-box;text-align:center}.bpFila>.bpNota,.bpFila>.bpMot{margin-left:122px;flex-basis:calc(100% - 122px)}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
