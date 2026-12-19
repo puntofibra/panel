@@ -162,7 +162,7 @@
     var M = esManu();
     return porCliente(l.slice().sort(function(a, b){ return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; })).map(function(c){
       var ids = c.map(function(x){ return x.id; }).join(',');
-      return '<div class="bpCard ' + modo + '"><div class="bpCli"><div>' + cabCli(c[0]) + '</div>' + (modo !== 'prox' && c.length > 1 ? '<button class="bpB ok" data-a="hechoTodo" data-id="' + ids + '" data-n="' + c.length + '">Hecho todo (' + c.length + ')</button>' : '') + '</div>' +
+      return '<div class="bpCard ' + modo + '"><div class="bpCli"><div>' + cabCli(c[0]) + '</div><span class="bpCliB">' + (modo !== 'prox' && c.length > 1 ? '<button class="bpB ok" data-a="hechoTodo" data-id="' + ids + '" data-n="' + c.length + '">Hecho todo (' + c.length + ')</button>' : '') + (M ? '<button class="bpB" data-a="editarCli" data-id="' + c[0].id + '">Editar</button>' : '') + '</span></div>' +
         c.map(function(x){
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
@@ -294,6 +294,13 @@
     t.addEventListener('paste', function(e){ var c = e.clipboardData; if(!c) return; var ht = c.getData('text/html'), tx = c.getData('text/plain'); if(va(ht, tx)) e.preventDefault(); });
     var tIn = 0; t.addEventListener('input', function(){ clearTimeout(tIn); tIn = setTimeout(function(){ if(t.value.trim()) va('', t.value); }, 1200); });
   }
+  // Editar desde la tarjeta: abre los servicios del último informe del cliente para encargarle a Jorge alguno más
+  function editarCli(x){
+    if(!x) return;
+    var inf = ST && ST.informes && ST.informes[clave(x)];
+    if(!inf || !inf.lin || !inf.lin.length) return aviso('err', 'No hay informe guardado de este cliente. Pega su informe para encargar más cosas.');
+    revisar([{ cliente:x.cliente || '', doc:x.doc || '', cuenta:x.cuenta || '', dir:x.dir || '', lin:inf.lin.map(function(l){ return { prod:l.p, tipo:l.t === 'F' ? 'FIBRA' : 'LINEA', delCli:!!l.c, tarifa:l.ta || '', precio:l.pr || '', alta:l.a || '', est:l.e || '', txt:'', hecho:false, acc:'', desde:'', nota:'' }; }) }]);
+  }
   function revisar(l){
     modal('', 'gr'); PEG = { l:l, desde:hoy(), conf:false };
     l.forEach(function(c){ c.lin.forEach(function(x){ if(x.acc && !x.desde) x.desde = hoy(); });
@@ -351,6 +358,7 @@
     if(a === 'recargar'){ CARGANDO = true; pintar(); return cargar(); }
     if(a === 'tab'){ TAB = v; return pintar(); }
     if(a === 'pegar') return abrirPegar();
+    if(a === 'editarCli') return editarCli(x);
     if(a === 'guardarPeg') return guardarPeg(b);
     if(a === 'poner'){ guardarCampos(); p = v.split('.'); var li = PEG.l[p[0]].lin[p[1]]; li.acc = li.acc === p[2] ? '' : p[2]; if(li.acc && !li.desde) li.desde = PEG.desde; if(!li.acc) li.desde = ''; PEG.conf = false; return pintaPeg(); }
     if(a === 'todas'){ guardarCampos(); p = v.split('.'); PEG.l[p[0]].lin.forEach(function(l){ if(l.tipo === 'FIBRA' || (l.delCli && p[1])) return; l.acc = p[1]; l.desde = p[1] ? (l.desde || PEG.desde) : ''; }); PEG.conf = false; return pintaPeg(); }
@@ -465,6 +473,7 @@
     .bpInfR{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.bpInfD{grid-column:1}
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
+  .bpCliB{display:flex;align-items:center;gap:8px;margin-left:auto}
   @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child{min-width:112px;box-sizing:border-box;text-align:center}.bpFila>.bpNota,.bpFila>.bpMot{margin-left:122px;flex-basis:calc(100% - 122px)}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
 
