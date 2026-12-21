@@ -443,7 +443,7 @@
     if(a === 'filtro'){ H.acc = v; H.items = []; H.cargado = false; return pintar(); }
     if(a === 'mas'){ b.disabled = true; b.textContent = 'Cargando…'; return buscar(true); }
     if(OCUPADO) return;
-    if(a === 'hecho') return x && preguntar('¿Ya está hecho?', '<b>' + ACC[x.acc].t + '</b><br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '<br>' + esc(x.cliente), 'Sí, está hecho', function(){ accion('hecho', [id], null, x && x.acc === 'BAJA' && x.tipo === 'FIBRA' ? 'Hecho. Cuando recojas el router, márcalo en «Routers por recoger».' : 'Hecho'); });
+    if(a === 'hecho') return accion('hecho', [id], null, x && x.acc === 'BAJA' && x.tipo === 'FIBRA' ? 'Hecho. Cuando recojas el router, márcalo en «Routers por recoger».' : 'Hecho');
     if(a === 'hechoTodo') return preguntar('¿Están hechos los ' + b.dataset.n + '?', 'Se marcarán todos los encargos de este cliente que salen en esta tarjeta.', 'Sí, todos hechos', function(){ accion('hecho', id.split(','), null, 'Hecho'); });
     if(a === 'deshacer') return accion('deshacer', [id], null, 'Vuelve a estar pendiente');
     if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
