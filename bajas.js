@@ -299,16 +299,18 @@
   }
   // encargo de otra compañía (no Simyo): formulario a mano; la nota dice qué hacer y desde cuándo
   function formOtra(ci){
-    modal('<h3 style="display:flex;align-items:center;gap:8px">Encargo ' + capCia(ci) + '</h3><div class="bpForm bpFOtra"><label>Nombre del cliente<input type="text" id="boNom" maxlength="120"></label><label>Documento<input type="text" id="boDoc" maxlength="20"></label><label>Dirección<input type="text" id="boDir" maxlength="200"></label><label>Número de cuenta<input type="text" id="boCta" maxlength="40"></label><label>Notas (qué hay que hacer y desde cuándo)<textarea id="boNota" rows="4" maxlength="300" placeholder="Por ejemplo: dar de baja la fibra y las 2 líneas el 15 de enero"></textarea></label><div class="bpSub" id="boVer"></div></div><div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button><button class="bpB pri" id="boOk">Guardar encargo</button></div>', 'gr');
-    var g = function(i){ return D.getElementById(i); };
-    function calc(){ var t = g('boNota').value.trim(), n = leerNota(t, hoy()); return { acc:n.acc || 'BAJA', desde:n.desde || hoy(), tipo:/fibra/i.test(t) ? 'FIBRA' : 'LINEA', nota:t }; }
-    function ver(){ var c = calc(); g('boVer').innerHTML = c.nota ? 'Se encargará: ' + chip(c.acc) + ' a partir del <b>' + fEs(c.desde) + '</b>' : ''; }
+    modal('<h3 style="display:flex;align-items:center;gap:8px">Encargo ' + capCia(ci) + '</h3><div class="bpForm bpFOtra"><label>Nombre del cliente<input type="text" id="boNom" maxlength="120"></label><label>Documento<input type="text" id="boDoc" maxlength="20"></label><label>Dirección<input type="text" id="boDir" maxlength="200"></label><label>Número de cuenta<input type="text" id="boCta" maxlength="40"></label><label>Notas (qué hay que hacer y desde cuándo)<textarea id="boNota" rows="4" maxlength="300" placeholder="Por ejemplo: dar de baja la fibra y las 2 líneas el 15 de enero"></textarea></label><div class="bpTipoB" role="group" aria-labelledby="boTipT"><span id="boTipT">¿Es fibra o línea?</span><div class="bpSeg ac" id="boTip"><button type="button" class="pausa" data-t="FIBRA" aria-pressed="false">Fibra</button><button type="button" class="pausa" data-t="LINEA" aria-pressed="false">Línea</button></div><small>Si lleva fibra y líneas, elige Fibra.</small></div><div class="bpSub" id="boVer"></div></div><div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button><button class="bpB pri" id="boOk">Guardar encargo</button></div>', 'gr');
+    var g = function(i){ return D.getElementById(i); }, tip = ''; // tip: lo elegido a mano manda; si no, se marca solo según la nota
+    function calc(){ var t = g('boNota').value.trim(), n = leerNota(t, hoy()); return { acc:n.acc || 'BAJA', desde:n.desde || hoy(), tipo:tip || (/fibra/i.test(t) ? 'FIBRA' : /\b(l[ií]neas?|m[oó]vil(es)?)(?![a-záéíóú])/i.test(t) ? 'LINEA' : ''), nota:t }; }
+    function ver(){ var c = calc(); g('boTip').querySelectorAll('button').forEach(function(b){ var si = b.dataset.t === c.tipo; b.classList.toggle('on', si); b.setAttribute('aria-pressed', si); }); g('boVer').innerHTML = c.nota ? 'Se encargará: ' + chip(c.acc) + ' a partir del <b>' + fEs(c.desde) + '</b>' : ''; }
+    g('boTip').addEventListener('click', function(e){ var b = e.target.closest('button'); if(!b) return; tip = b.dataset.t; g('bpErr').textContent = ''; ver(); });
     g('boNota').addEventListener('input', ver); g('boNom').focus();
     g('boOk').onclick = function(){
       var b = this, er = g('bpErr'), c = calc(), nom = g('boNom').value.trim(), doc = g('boDoc').value.trim().toUpperCase().replace(/\s+/g, '');
       if(!nom) return er.textContent = 'Pon el nombre del cliente.';
       if(!doc) return er.textContent = 'Pon el documento del cliente.';
       if(!c.nota) return er.textContent = 'Escribe en las notas qué hay que hacer.';
+      if(!c.tipo) return er.textContent = 'Elige si es fibra o línea.';
       var d = new Date(), prod = ci + ' · encargo ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
       b.disabled = true; b.textContent = 'Guardando…'; er.textContent = '';
       llamar('apiBpCrear', [[{ cliente:nom, doc:doc, cuenta:g('boCta').value.replace(/\D/g, '').slice(-4), dir:g('boDir').value.trim(), prod:prod, tipo:c.tipo, precio:'', alta:'', acc:c.acc, desde:c.desde, nota:c.nota }], []],
@@ -561,7 +563,7 @@
     .bpInfR{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.bpInfD{grid-column:1}
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
-  .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
+  .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpTipoB{display:grid;gap:6px;justify-items:start;font-size:13px;font-weight:600}.bpTipoB button{min-width:92px;min-height:40px}.bpTipoB small{font-weight:400;color:var(--bpM)}.bpFOtra textarea{width:100%;box-sizing:border-box}
   .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
   #bpTip{position:fixed;z-index:2147482400;max-width:min(340px,calc(100vw - 16px));max-height:50vh;overflow:hidden;box-sizing:border-box;padding:9px 12px;border-radius:10px;background:#fef9c3;border:1px solid #e0b400;color:#3d2f00;font:600 13px/1.45 var(--font,system-ui,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 10px 26px rgba(15,20,28,.22);pointer-events:none}.bpApH{white-space:pre-wrap}
   #view-bajas .bpNt.con{background:#fde047;border-color:#e0b400;color:#3d2f00}#view-bajas .bpNt.con:hover{background:#facc15}
