@@ -172,9 +172,9 @@
         c.map(function(x){
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
-          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + chip(x.acc) + prodHtml(x) + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + cuando + '</div>' +
+          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + prodHtml(x) + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + cuando + '</div>' +
             (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (x.motivo ? '<div class="bpMot"><b>No se pudo</b> ' + esc(fEs(x.motivo.slice(0, 16)) + x.motivo.slice(16)) + '</div>' : '') +
-            '<div class="bpBts">' + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB" data-a="nopudo" data-id="' + x.id + '">No he podido</button>') +
+            '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB" data-a="nopudo" data-id="' + x.id + '">No he podido</button>') +
             (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
         }).join('') + masTarde(c[0], prox) + informe(c[0]) + '</div>';
     }).join('');
@@ -496,7 +496,7 @@
   #bpMovB{position:relative}#bpMovN{position:absolute;top:-6px;right:-6px;min-width:18px;padding:0 4px;border-radius:9px;background:#dc2626;color:#fff;font:800 11px/18px system-ui}
   @media(max-width:760px){
     .bpTop{gap:10px}.bpTop h2{font-size:20px;flex:1 0 100%}.bpTabs{order:3;flex:1 0 100%}.bpTabs button{flex:1;padding:9px 6px}.bpTopR{margin:0;flex:1}.bpTopR .bpB{flex:1}
-    .bpB{min-height:42px}.bpFila .bpBts{margin:0;flex:1 0 100%}.bpFila .bpBts .ok{flex:1}
+    .bpB{min-height:42px}.bpFila .bpBts{margin:0;flex:1 0 100%}.bpFila .bpBts .ok{flex:1}.bpFila .bpBts>.bpChip{flex:1 0 100%;box-sizing:border-box;text-align:center}
     .bpPL{grid-template-columns:minmax(0,1fr)}.bpPL .bpSeg{display:flex}.bpPL .bpSeg button{flex:1;min-height:38px}.bpPD input{min-height:40px}
     .bpTab thead{display:none}.bpTab,.bpTab tbody{display:block}.bpTab tr{display:block;padding:9px 12px;border-top:1px solid var(--bpL)}.bpTab tr:first-child{border-top:0}.bpTab td{display:flex;flex-wrap:wrap;gap:2px 10px;border:0;padding:2px 0}.bpTab td:empty{display:none}.bpTab td::before{content:attr(data-t);flex:0 0 82px;color:var(--bpM);font-size:12px;text-transform:none}.bpTab td small{flex:1 0 100%;padding-left:92px}.bpTab .d{text-align:left}
     .bpInfR{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.bpInfD{grid-column:1}
@@ -504,7 +504,7 @@
   }
   .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
   .bpCliB{display:flex;align-items:center;gap:8px;margin-left:auto}
-  @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child{min-width:112px;box-sizing:border-box;text-align:center}.bpFila>.bpNota,.bpFila>.bpMot{margin-left:122px;flex-basis:calc(100% - 122px)}}
+  @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child,.bpBts>.bpChip{min-width:112px;box-sizing:border-box;text-align:center}.bpBts>.bpChip{margin-right:6px}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
 
   function crearVista(){
