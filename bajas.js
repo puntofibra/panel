@@ -188,10 +188,13 @@
     var tAtr = plu(tarde, 'acto atrasado', 'actos atrasados') + ' de ' + plu(nCli(g.atr), 'cliente', 'clientes') + (conHoy ? ' <small class="bpTitS">(y ' + conHoy + ' de hoy de esos mismos clientes)</small>' : '');
     var tHoy = 'Para hoy ' + plu(g.hoy.length, 'acto', 'actos') + ' de ' + plu(nCli(g.hoy), 'cliente', 'clientes');
     h += sec(tAtr, g.atr.length, tarjetas(g.atr, 'atr', g.prox), 'sAtr', '', true) + sec(tHoy, g.hoy.length, tarjetas(g.hoy, 'hoy', g.prox), 'sHoy', '', true);
-    h += sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
     h += sec('Más adelante', g.prox.length, tarjetas(g.prox, 'prox'), 'sProx', 'No se puede marcar como hecho hasta que llegue su día.');
     h += sec('Hecho hoy', ST.hechosHoy.length, '<div class="bpCard">' + ST.hechosHoy.slice().reverse().map(function(x){ return '<div class="bpFila"><div class="bpQue"><span class="bpChip hecho">' + ACC[x.acc].h + '</span><b>' + esc(x.cliente) + '</b>' + prodHtml(x) + '<span class="bpCand">' + x.hecho.slice(11, 16) + '</span></div><div class="bpBts">' + (x.pago ? '<span class="bpPag">Pagado</span>' : '<button class="bpB" data-a="deshacer" data-id="' + x.id + '">Deshacer</button>') + '</div></div>'; }).join('') + '</div>');
     return h;
+  }
+  function pRout(){
+    if(!ST.router.length) return '<div class="bpVacio"><b>No hay routers por recoger</b><span>Cuando se marque como hecha la baja de una fibra, su router saldrá aquí.</span></div>';
+    return sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
   }
   function comTxt(x){
     if(x.estado !== 'HECHO') return '';
@@ -249,7 +252,7 @@
     var v = vista(); if(!v) return; sinTip();
     var M = esManu(), com = M || esJorge(), g = grupos(), n = g.atr.length + g.hoy.length; if(TAB === 'com' && !com) TAB = 'pend';
     var act = D.activeElement, foco = act && act.id === 'bpQ' ? act.selectionStart : -1;
-    v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && TAB === 'pend') ? barra() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
+    v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['rout', 'Routers por recoger', ST ? ST.router.length : ''], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && (TAB === 'pend' || TAB === 'rout')) ? barra() : TAB === 'rout' ? pRout() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
     fijarTop();
     if(TAB === 'hist' && ST && !H.cargado) buscar();
     if(foco >= 0){ var q = D.getElementById('bpQ'); if(q){ q.focus(); try{ q.setSelectionRange(foco, foco); }catch(e){} } }
@@ -483,7 +486,7 @@
   .bpTop{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;margin:0 0 18px;position:sticky;top:0;z-index:20;background:var(--bg,#f6f7fb);padding:10px 0;box-shadow:0 8px 10px -10px rgba(15,20,28,.25)}
   .bpTop h2{margin:0;font-size:22px;letter-spacing:-.01em}
   .bpTopR{margin-left:auto;display:flex;gap:8px}
-  .bpTabs{display:flex;gap:4px}
+  .bpTabs{display:flex;gap:4px;flex-wrap:wrap}
   .bpTabs button{border:0;background:none;font:inherit;font-weight:700;color:var(--bpM);padding:8px 12px;border-radius:9px;cursor:pointer}
   .bpTabs button:hover{background:#eceef2}.bpTabs button.on{background:#161b22;color:#fff}
   .bpTabs em,.bpSec h3 em{font-style:normal;font-variant-numeric:tabular-nums;opacity:.75;margin-left:3px}
