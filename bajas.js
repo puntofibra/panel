@@ -100,7 +100,7 @@
   }
 
   /* ---------- datos ---------- */
-  function poner(r){ ST = r; H.cargado = false; pill(); avisosLucas(); if(visible()) pintar(); }
+  function poner(r){ ST = r; notaEncima(); H.cargado = false; pill(); avisosLucas(); if(visible()) pintar(); }
   function cargar(callado){
     if(!token() || window.PF_SUB || pidiendo) return; pidiendo = true;
     llamar('apiBpEstado', [], function(r){ pidiendo = false; CARGANDO = false; if(OCUPADO) return; poner(r); }, function(t){ pidiendo = false; CARGANDO = false; if(!callado){ aviso('err', t); var c = D.getElementById('bpCuerpo'); if(c && !ST) c.innerHTML = '<div class="bpVacio"><b>No se ha podido cargar</b><span>' + esc(t) + '</span><button class="bpB" data-a="recargar">Volver a intentar</button></div>'; } });
@@ -119,17 +119,13 @@
     var e = D.getElementById('pillBajas'); if(e && ST){ e.textContent = t; e.className = 'pill ' + (n ? (g.atr.length ? 'pillRed' : 'pillGreen') : 'pillGray'); }
     var m = D.getElementById('bpMovN'); if(m){ m.textContent = n ? t : ''; m.style.display = n ? '' : 'none'; }
   }
-  // Lucas: un aviso al día de lo atrasado (Manu) o de lo que toca (Jorge), y en el momento si Jorge no ha podido con algo
+  // Lucas: un aviso al día de lo atrasado (Manu) o de lo que toca (Jorge)
   function avisosLucas(){
     try{
       var L = window.LucasBrain; if(!L || !L.duckSay || !ST) return;
       var g = grupos(), na = g.atr.length, nt = na + g.hoy.length, k = 'pfBpAviso', ya = localStorage.getItem(k) === hoy(), txt = '';
       if(esManu()){
-        var vistos = JSON.parse(localStorage.getItem('pfBpMotivos') || '[]'), todos = ST.pend.filter(function(x){ return x.motivo; }), clave = function(x){ return x.id + x.motivo.slice(0, 16); };
-        var nuevos = todos.filter(function(x){ return vistos.indexOf(clave(x)) < 0; });
-        localStorage.setItem('pfBpMotivos', JSON.stringify(todos.map(clave)));
-        if(nuevos.length) txt = 'Jorge no ha podido hacer ' + (nuevos.length === 1 ? 'el encargo de ' + nuevos[0].cliente + ': ' + nuevos[0].motivo.split(' · ').slice(1).join(' · ') : nuevos.length + ' encargos. Los tienes en Bajas y pausas con el motivo.');
-        else if(!ya && na){ txt = 'En Bajas y pausas hay ' + plu(na, 'encargo atrasado', 'encargos atrasados') + ' sin hacer.'; localStorage.setItem(k, hoy()); }
+        if(!ya && na){ txt = 'En Bajas y pausas hay ' + plu(na, 'encargo atrasado', 'encargos atrasados') + ' sin hacer.'; localStorage.setItem(k, hoy()); }
       } else if(esJorge() && !ya && nt){ txt = 'Jorge, hoy tienes ' + plu(nt, 'encargo', 'encargos') + ' en Bajas y pausas' + (na ? ', ' + plu(na, 'atrasado', 'atrasados') : '') + '.'; localStorage.setItem(k, hoy()); }
       if(txt) L.duckSay(txt);
     }catch(e){}
@@ -173,8 +169,8 @@
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
           return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + cuando + '<div class="bpDer"><div class="bpDerP">' + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + prodHtml(x) + '</div>' +
-            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (x.motivo ? '<div class="bpMot"><b>No se pudo</b> ' + esc(fEs(x.motivo.slice(0, 16)) + x.motivo.slice(16)) + '</div>' : '') + '</div></div>' +
-            '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB" data-a="nopudo" data-id="' + x.id + '">No he podido</button>') +
+            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (apunte(x) ? '<button type="button" class="bpApu" data-a="notas" data-id="' + x.id + '" title="Abrir la nota">' + esc(apunte(x)) + '</button>' : '') + '</div></div>' +
+            '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB bpNt' + (apunte(x) ? ' con' : '') + '" data-a="notas" data-id="' + x.id + '">Notas</button>') +
             (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
         }).join('') + masTarde(c[0], prox) + informe(c[0]) + '</div>';
     }).join('');
@@ -205,7 +201,7 @@
   }
   function tablaHist(l, com){
     return '<div class="bpTabW"><table class="bpTab"><thead><tr><th>Cuándo</th><th>Qué</th><th>Número o fibra</th><th>Cliente</th><th>Documento</th>' + (com ? '<th class="d">Comisión</th>' : '') + '</tr></thead><tbody>' + l.map(function(x){
-      return '<tr><td data-t="Cuándo">' + (x.estado === 'HECHO' ? '<b>' + fEs(x.hecho) + '</b>' : '<span class="bpEsp">Pendiente</span> desde el ' + fEs(x.desde)) + (x.router ? '<small>Router recogido el ' + fEs(x.router.slice(0, 10)) + '</small>' : '') + '</td><td data-t="Qué"><span class="bpChip ' + ACC[x.acc].c + '">' + ACC[x.acc].h + '</span></td><td data-t="Producto">' + prodHtml(x) + (x.nota ? '<small>' + esc(x.nota) + '</small>' : '') + '</td><td data-t="Cliente">' + esc(x.cliente) + (x.dir ? '<small>' + esc(x.dir) + '</small>' : '') + '</td><td data-t="Documento">' + (x.doc ? cop(x.doc, 'doc') : '') + '</td>' + (com ? '<td class="d" data-t="Comisión">' + (x.estado === 'HECHO' ? eur(x.com) + '<small>' + comTxt(x) + '</small>' : '') + '</td>' : '') + '</tr>';
+      return '<tr><td data-t="Cuándo">' + (x.estado === 'HECHO' ? '<b>' + fEs(x.hecho) + '</b>' : '<span class="bpEsp">Pendiente</span> desde el ' + fEs(x.desde)) + (x.router ? '<small>Router recogido el ' + fEs(x.router.slice(0, 10)) + '</small>' : '') + '</td><td data-t="Qué"><span class="bpChip ' + ACC[x.acc].c + '">' + ACC[x.acc].h + '</span></td><td data-t="Producto">' + prodHtml(x) + (x.nota ? '<small>' + esc(x.nota) + '</small>' : '') + (apunte(x) ? '<small class="bpApH">📝 ' + esc(apunte(x)) + '</small>' : '') + '</td><td data-t="Cliente">' + esc(x.cliente) + (x.dir ? '<small>' + esc(x.dir) + '</small>' : '') + '</td><td data-t="Documento">' + (x.doc ? cop(x.doc, 'doc') : '') + '</td>' + (com ? '<td class="d" data-t="Comisión">' + (x.estado === 'HECHO' ? eur(x.com) + '<small>' + comTxt(x) + '</small>' : '') + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
   function pHist(){
@@ -286,7 +282,7 @@
       return '';
     }, '<input type="password" autocomplete="off" placeholder="Contraseña" style="width:100%">', rojo);
   }
-  function cerrar(){ var m = D.getElementById('bpModal'); if(m) m.remove(); PEG = null; }
+  function cerrar(){ var m = D.getElementById('bpModal'); if(m) m.remove(); PEG = null; if(NOTA) notaFin(); }
   function preguntar(tit, txt, boton, ok, extra, rojo){
     var m = modal('<h3>' + tit + '</h3>' + (txt ? '<p>' + txt + '</p>' : '') + (extra || '') + '<div class="bpErr" id="bpErr"></div><div class="bpMB"><button class="bpB" data-a="cerrar">Cancelar</button><button class="bpB ' + (rojo ? 'rojoF' : 'pri') + '" id="bpOk">' + boton + '</button></div>');
     D.getElementById('bpOk').onclick = function(){ var e = ok(m); if(e) D.getElementById('bpErr').textContent = e; else if(e !== '') cerrar(); };
@@ -320,6 +316,57 @@
         function(t){ b.disabled = false; b.textContent = 'Volver a intentar'; er.textContent = t; });
     };
   }
+  /* ---------- notas que se guardan solas ----------
+     1) cada letra queda al momento en este ordenador (localStorage)
+     2) al parar de escribir medio segundo, o al cerrar, se manda al servidor en segundo plano
+     3) si no hay conexión se reintenta, y si se cierra la página se manda la próxima vez que se abra el panel */
+  var NOTA = null, NQ = {}, NOK = {}, NOT = (function(){ try{ return JSON.parse(localStorage.getItem('pfBpNotas') || '{}') || {}; }catch(e){ return {}; } })();
+  function apunte(x){ var t = String(x.motivo || '').replace(/^\d{4}-\d\d-\d\d \d\d:\d\d · /, ''); return t.trim() ? t : ''; }
+  function notaDisco(){ try{ localStorage.setItem('pfBpNotas', JSON.stringify(NOT)); }catch(e){} }
+  function notaEnST(id, t){ if(ST) [ST.pend, ST.hechosHoy, ST.router].forEach(function(l){ (l || []).forEach(function(x){ if(x.id === id) x.motivo = t; }); }); }
+  // lo que llega del servidor puede ser anterior a lo último escrito aquí: manda lo escrito
+  function notaEncima(){ Object.keys(NOK).forEach(function(id){ if(Date.now() - NOK[id].h < 30000) notaEnST(id, NOK[id].t); else delete NOK[id]; }); Object.keys(NOT).forEach(function(id){ notaEnST(id, NOT[id].t); }); }
+  function notaDi(id, k, t){ if(!NOTA || NOTA.id !== id) return; var e = D.getElementById('bpNEst'); if(e){ e.className = 'bpNEst ' + k; e.textContent = t; } }
+  function notaEscribe(id, t){
+    var n = NOT[id] || (NOT[id] = { b:NOTA.base, m:[] }); n.t = t.trim() ? t : ''; notaDisco(); notaEnST(id, n.t);
+    notaDi(id, 'va', 'Guardando…'); notaLuego(id, 500);
+  }
+  function notaLuego(id, ms){ var q = NQ[id] || (NQ[id] = { f:0 }); clearTimeout(q.t); q.t = setTimeout(function(){ notaManda(id); }, ms); }
+  function notaManda(id){
+    var n = NOT[id], q = NQ[id] || (NQ[id] = { f:0 }); clearTimeout(q.t); if(!n || q.vol) return;
+    if(n.t === n.b && !n.m.length){ delete NOT[id]; notaDisco(); return notaDi(id, 'ok', 'Guardado'); }
+    var env = n.t, mios = n.m.slice(); q.vol = true; if(n.m.indexOf(env) < 0) n.m = n.m.concat(env).slice(-6); notaDisco();
+    llamar('apiBpApunte', [id, env, n.b, mios], function(r){
+      q.vol = false; q.f = 0;
+      if(r.unido){ // otra persona escribió a la vez: se queda lo de los dos
+        n.t = n.t === env ? r.txt : n.t.indexOf(env) === 0 ? r.txt + n.t.slice(env.length) : r.txt + '\n' + n.t;
+        var a = NOTA && NOTA.id === id && D.getElementById('bpNTxt'); if(a){ var fin = a.value.length - a.selectionEnd; a.value = n.t; a.selectionStart = a.selectionEnd = Math.max(0, a.value.length - fin); }
+      }
+      if(NOTA && NOTA.id === id) NOTA.base = r.txt;
+      if(n.t !== env && n.t !== r.txt){ n.b = r.txt; n.m = []; notaDisco(); return notaLuego(id, 250); }
+      delete NOT[id]; notaDisco(); NOK[id] = { t:r.txt, h:Date.now() }; notaEnST(id, r.txt); notaDi(id, 'ok', 'Guardado');
+      if(r.unido && !NOTA && visible() && !D.getElementById('bpModal')) pintar();
+    }, function(t){
+      q.vol = false;
+      if(/ya no existe/i.test(t)){ delete NOT[id]; notaDisco(); notaDi(id, 'mal', 'Este encargo ya no existe'); return aviso('err', 'La nota no se ha guardado: ese encargo ya no existe.'); }
+      q.f++; notaDi(id, 'mal', 'Guardada en este ordenador. Se enviará sola en cuanto se pueda.'); notaLuego(id, Math.min(60000, 2000 * Math.pow(2, q.f - 1)));
+    });
+  }
+  function notaTodas(){ Object.keys(NOT).forEach(notaManda); }
+  function notaFin(){ var id = NOTA.id; NOTA = null; notaManda(id); if(visible()) pintar(); }
+  function abrirNota(x){
+    if(!x) return;
+    var m = modal('<div class="bpNCab"><div><h3>Notas</h3><p>' + esc(x.cliente) + '<br><b>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '</b></p></div><button class="bpNX" data-a="cerrar" aria-label="Cerrar la nota">✕</button></div><textarea id="bpNTxt" rows="7" maxlength="2000" placeholder="Escribe aquí. Se guarda solo."></textarea><div id="bpNEst" class="bpNEst" role="status"></div>', 'bpNotaM');
+    NOTA = { id:x.id, base:NOT[x.id] ? NOT[x.id].b : String(x.motivo || '') };
+    var a = D.getElementById('bpNTxt'); a.value = apunte(x); a.focus(); a.selectionStart = a.selectionEnd = a.value.length;
+    if(NOT[x.id]) notaDi(x.id, 'va', 'Guardando…');
+    a.addEventListener('input', function(){ notaEscribe(x.id, a.value); });
+    a.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); cerrar(); } });
+    var fuera = false; m.addEventListener('pointerdown', function(e){ fuera = e.target === m; }); m.addEventListener('click', function(e){ if(fuera && e.target === m) cerrar(); });
+  }
+  D.addEventListener('visibilitychange', function(){ if(D.hidden) notaTodas(); });
+  window.addEventListener('pagehide', notaTodas); window.addEventListener('online', notaTodas);
+  if(Object.keys(NOT).length){ var tNot = setInterval(function(){ if(!token() || window.PF_SUB) return; clearInterval(tNot); notaTodas(); }, 4000); }
   function cambiar(x){
     return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [x.id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('textarea').value }, 'Guardado'); },
       '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<textarea rows="3" maxlength="300">' + esc(x.nota) + '</textarea></label></div>');
@@ -385,6 +432,7 @@
     var a = b.dataset.a, id = b.dataset.id, v = b.dataset.v, x = id && ST ? ST.pend.concat(ST.hechosHoy, ST.router).filter(function(i){ return i.id === id; })[0] : null, p;
     if(a === 'copiar') return copiar(b);
     if(a === 'cerrar') return cerrar();
+    if(a === 'notas') return abrirNota(x);
     if(a === 'recargar'){ CARGANDO = true; pintar(); return cargar(); }
     if(a === 'tab'){ TAB = v; return pintar(); }
     if(a === 'pegar') return abrirPegar();
@@ -395,11 +443,10 @@
     if(a === 'filtro'){ H.acc = v; H.items = []; H.cargado = false; return pintar(); }
     if(a === 'mas'){ b.disabled = true; b.textContent = 'Cargando…'; return buscar(true); }
     if(OCUPADO) return;
-    if(a === 'hecho') return accion('hecho', [id], null, x && x.acc === 'BAJA' && x.tipo === 'FIBRA' ? 'Hecho. Cuando recojas el router, márcalo en «Routers por recoger».' : 'Hecho');
+    if(a === 'hecho') return x && preguntar('¿Ya está hecho?', '<b>' + ACC[x.acc].t + '</b><br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '<br>' + esc(x.cliente), 'Sí, está hecho', function(){ accion('hecho', [id], null, x && x.acc === 'BAJA' && x.tipo === 'FIBRA' ? 'Hecho. Cuando recojas el router, márcalo en «Routers por recoger».' : 'Hecho'); });
     if(a === 'hechoTodo') return preguntar('¿Están hechos los ' + b.dataset.n + '?', 'Se marcarán todos los encargos de este cliente que salen en esta tarjeta.', 'Sí, todos hechos', function(){ accion('hecho', id.split(','), null, 'Hecho'); });
     if(a === 'deshacer') return accion('deshacer', [id], null, 'Vuelve a estar pendiente');
     if(a === 'router') return preguntar('¿El router ya está recogido?', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Sí, está recogido', function(){ accion('router', [id], null, 'Router recogido'); });
-    if(a === 'nopudo') return preguntar('¿Por qué no has podido?', 'Seguirá pendiente y Manu verá el motivo.', 'Guardar motivo', function(m){ var t = m.querySelector('textarea').value.trim(); if(!t) return 'Escribe el motivo.'; accion('nopudo', [id], { motivo:t }, 'Motivo guardado'); }, '<textarea rows="3" maxlength="200" placeholder="Por ejemplo: la web de Simyo da error"></textarea>');
     if(a === 'quitar') return conClave('¿Eliminar este encargo?', chip(x.acc) + ' ' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '<br>' + esc(x.cliente), 'Eliminar', 'SOLO MANU PUEDE ELIMINAR INFORMES', true, function(tk){ quitarCon(id, tk); });
     if(a === 'editar') return cambiar(x);
     if(a === 'pagar'){
@@ -441,7 +488,7 @@
   .bpFila{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:9px 14px}.bpFila+.bpFila{border-top:1px solid #eef0f3}
   .bpQue{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;flex:1 1 320px;min-width:0}.bpQue>b{text-transform:capitalize}
   .bpBts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
-  .bpNota,.bpMot{order:3;flex:1 0 100%;font-size:13px;color:#4a3b00;background:#fff8df;border-radius:8px;padding:6px 10px}.bpMot{background:#fef3f2;color:#7a1a12}
+  .bpNota{order:3;flex:1 0 100%;font-size:13px;color:#4a3b00;background:#fff8df;border-radius:8px;padding:6px 10px}
   .bpLuego{padding:8px 14px;border-top:1px solid #eef0f3;color:var(--bpM);font-size:12.5px}
   .bpFila.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}
   .bpBuena{font-style:normal;font-size:12px;font-weight:800;color:#0b6b2e;background:#c9f0d5;border-radius:6px;padding:2px 7px;white-space:nowrap}.bpBuenaT{color:#0b6b2e}
@@ -452,7 +499,7 @@
   .bpInfR.buena{background:#e7f8ec;box-shadow:inset 4px 0 0 #16a34a}.bpInfP{overflow-wrap:anywhere}.bpInfP i{font-style:normal;color:var(--bpM)}.bpInfD{color:var(--bpM);font-size:12px}.bpInfR .bpEst{margin:0}.bpInfR .bpChip{justify-self:start}
   .bpTitS{font-weight:600;font-size:12.5px;color:var(--bpM)}
   .bpCard.prox{background:#fafafa}.bpCard.prox .bpCli{background:#f3f3f4}
-  .bpCard.prox .bpCli>div,.bpCard.prox .bpQue,.bpCard.prox .bpNota,.bpCard.prox .bpMot,.bpCard.prox .bpInf{filter:grayscale(1) blur(1.1px);opacity:.55;transition:filter .2s,opacity .2s}
+  .bpCard.prox .bpCli>div,.bpCard.prox .bpQue,.bpCard.prox .bpNota,.bpCard.prox .bpInf{filter:grayscale(1) blur(1.1px);opacity:.55;transition:filter .2s,opacity .2s}
   .bpCard.prox .bpInf[open]{filter:grayscale(1);opacity:.75}
   .bpChip{font-size:12px;font-weight:800;border-radius:6px;padding:3px 8px;white-space:nowrap}
   .bpChip.baja{background:#fde3e0;color:#8f1c13}.bpChip.pausa{background:#dfeaff;color:#1a3f9c}.bpChip.pausa2{background:#ebe2ff;color:#5426a3}.bpChip.hecho{background:#dcf3e4;color:#0b5c2c}
@@ -504,7 +551,13 @@
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
   .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
-  .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota,.bpDer .bpMot{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota,.bpDer .bpApu{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  .bpApu{font:inherit;font-size:13px;color:#3d2f00;background:#fef9c3;border:0;border-radius:8px;padding:6px 10px;max-width:100%;box-sizing:border-box;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}.bpApu:hover{background:#fef08a}.bpApH{white-space:pre-wrap}
+  #view-bajas .bpNt.con{background:#fde047;border-color:#e0b400;color:#3d2f00}#view-bajas .bpNt.con:hover{background:#facc15}
+  .bpNCab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.bpNCab h3{margin:0 0 4px}.bpNCab p{margin:0 0 12px}
+  .bpNX{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:10px;background:#f1f2f5;color:#37404d;font-size:17px;cursor:pointer}.bpNX:hover{background:#e3e5ea}
+  .bpNotaM textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:150px;font-size:15px;line-height:1.5}
+  .bpNEst{min-height:20px;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--bpM)}.bpNEst.ok{color:#0f7a3c}.bpNEst.ok::before{content:'✓ '}.bpNEst.mal{color:#8a5200}
   .bpCliB{display:flex;align-items:center;gap:8px;margin-left:auto}
   @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child,.bpBts>.bpChip{min-width:112px;box-sizing:border-box;text-align:center}.bpBts>.bpChip{margin-right:6px}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
