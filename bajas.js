@@ -155,7 +155,7 @@
     var kc = clave(x);
     return '<details class="bpInf" data-k="' + esc(kc) + '"' + (ABIERTOS[kc] ? ' open' : '') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
       inf.lin.map(function(l){ var p = mios[fold(l.p)];
-        return '<div class="bpInfR' + (l.c ? ' buena' : '') + '"><span class="bpInfP">' + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (p ? '<span class="bpChip ' + ACC[p.acc].c + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
+        return '<div class="bpInfR' + (l.c ? ' buena' : '') + '"><span class="bpInfP">' + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (p ? '<span class="bpChip ' + ACC[p.acc].c + (ST.pend.indexOf(p) >= 0 && p.desde <= hoy() ? ' bpYa' : '') + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
   }
   function esBuena(x){ var inf = ST && ST.informes && ST.informes[clave(x)]; return !!(inf && inf.lin && inf.lin.some(function(l){ return l.c && fold(l.p) === fold(x.prod); })); }
   function unificar(){
@@ -462,6 +462,7 @@
   .bpTarde{color:var(--bpR);font-weight:700;font-size:12.5px}.bpCand{color:var(--bpM);font-size:12.5px}.bpPag{color:#0b5c2c;font-weight:800;font-size:12.5px}.bpEsp{color:#8a5200;font-weight:700;font-size:12.5px}
   .bpCarga{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 20px;background:#fff;border:1px solid var(--bpL);border-radius:12px;color:var(--bpM);text-align:center}.bpCarga b{color:#161b22;font-size:16px}
   .bpBar{width:min(320px,80%);height:6px;border-radius:9px;background:#e6e9ef;overflow:hidden;margin-top:8px}.bpBar i{display:block;width:40%;height:100%;border-radius:9px;background:var(--bpA);animation:bpBar 1.1s ease-in-out infinite}
+  @keyframes bpYa{0%,55%{opacity:1}75%,90%{opacity:.15}100%{opacity:1}}.bpChip.bpYa{animation:bpYa 1.1s ease-in-out infinite}
   @keyframes bpBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
   @media(prefers-reduced-motion:reduce){.bpBar i{animation:none;width:100%;opacity:.5}}
   .bpVacio{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:44px 20px;background:#fff;border:1px dashed #cfd4dc;border-radius:12px;color:var(--bpM);margin-bottom:26px}.bpVacio b{color:#161b22;font-size:16px}
