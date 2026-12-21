@@ -194,7 +194,7 @@
   }
   function pRout(){
     if(!ST.router.length) return '<div class="bpVacio"><b>No hay routers por recoger</b><span>Cuando se marque como hecha la baja de una fibra, su router saldrá aquí.</span></div>';
-    return sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
+    return sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB bpNt' + (apunte(x, true) ? ' con' : '') + '" data-a="recogida" data-id="' + x.id + '">Dirección de recogida</button><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
   }
   function comTxt(x){
     if(x.estado !== 'HECHO') return '';
@@ -204,7 +204,7 @@
   }
   function tablaHist(l, com){
     return '<div class="bpTabW"><table class="bpTab"><thead><tr><th>Cuándo</th><th>Qué</th><th>Número o fibra</th><th>Cliente</th><th>Documento</th>' + (com ? '<th class="d">Comisión</th>' : '') + '</tr></thead><tbody>' + l.map(function(x){
-      return '<tr><td data-t="Cuándo">' + (x.estado === 'HECHO' ? '<b>' + fEs(x.hecho) + '</b>' : '<span class="bpEsp">Pendiente</span> desde el ' + fEs(x.desde)) + (x.router ? '<small>Router recogido el ' + fEs(x.router.slice(0, 10)) + '</small>' : '') + '</td><td data-t="Qué"><span class="bpChip ' + ACC[x.acc].c + '">' + ACC[x.acc].h + '</span></td><td data-t="Producto">' + prodHtml(x) + (x.nota ? '<small>' + esc(x.nota) + '</small>' : '') + (apunte(x) ? '<small class="bpApH">📝 ' + esc(apunte(x)) + '</small>' : '') + '</td><td data-t="Cliente">' + esc(x.cliente) + (x.dir ? '<small>' + esc(x.dir) + '</small>' : '') + '</td><td data-t="Documento">' + (x.doc ? cop(x.doc, 'doc') : '') + '</td>' + (com ? '<td class="d" data-t="Comisión">' + (x.estado === 'HECHO' ? eur(x.com) + '<small>' + comTxt(x) + '</small>' : '') + '</td>' : '') + '</tr>';
+      return '<tr><td data-t="Cuándo">' + (x.estado === 'HECHO' ? '<b>' + fEs(x.hecho) + '</b>' : '<span class="bpEsp">Pendiente</span> desde el ' + fEs(x.desde)) + (x.router ? '<small>Router recogido el ' + fEs(x.router.slice(0, 10)) + '</small>' : '') + '</td><td data-t="Qué"><span class="bpChip ' + ACC[x.acc].c + '">' + ACC[x.acc].h + '</span></td><td data-t="Producto">' + prodHtml(x) + (x.nota ? '<small>' + esc(x.nota) + '</small>' : '') + (apunte(x) ? '<small class="bpApH">📝 ' + esc(apunte(x)) + '</small>' : '') + (apunte(x, true) ? '<small class="bpApH">📍 Recogida: ' + esc(apunte(x, true)) + '</small>' : '') + '</td><td data-t="Cliente">' + esc(x.cliente) + (x.dir ? '<small>' + esc(x.dir) + '</small>' : '') + '</td><td data-t="Documento">' + (x.doc ? cop(x.doc, 'doc') : '') + '</td>' + (com ? '<td class="d" data-t="Comisión">' + (x.estado === 'HECHO' ? eur(x.com) + '<small>' + comTxt(x) + '</small>' : '') + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
   function pHist(){
@@ -326,9 +326,11 @@
      2) al parar de escribir medio segundo, o al cerrar, se manda al servidor en segundo plano
      3) si no hay conexión se reintenta, y si se cierra la página se manda la próxima vez que se abra el panel */
   var NOTA = null, NQ = {}, NOK = {}, NOT = (function(){ try{ return JSON.parse(localStorage.getItem('pfBpNotas') || '{}') || {}; }catch(e){ return {}; } })();
-  function apunte(x){ var t = String(x.motivo || '').replace(/^\d{4}-\d\d-\d\d \d\d:\d\d · /, ''); return t.trim() ? t : ''; }
+  // la dirección de recogida del router funciona igual que las notas: su clave es el id acabado en «#r»
+  function esRec(k){ return /#r$/.test(k); }
+  function apunte(x, rec){ var t = String((rec ? x.recogida : x.motivo) || '').replace(/^\d{4}-\d\d-\d\d \d\d:\d\d · /, ''); return t.trim() ? t : ''; }
   function notaDisco(){ try{ localStorage.setItem('pfBpNotas', JSON.stringify(NOT)); }catch(e){} }
-  function notaEnST(id, t){ if(ST) [ST.pend, ST.hechosHoy, ST.router].forEach(function(l){ (l || []).forEach(function(x){ if(x.id === id) x.motivo = t; }); }); }
+  function notaEnST(id, t){ if(ST) [ST.pend, ST.hechosHoy, ST.router].forEach(function(l){ (l || []).forEach(function(x){ if(x.id === id.replace(/#r$/, '')) x[esRec(id) ? 'recogida' : 'motivo'] = t; }); }); }
   // lo que llega del servidor puede ser anterior a lo último escrito aquí: manda lo escrito
   function notaEncima(){ Object.keys(NOK).forEach(function(id){ if(Date.now() - NOK[id].h < 30000) notaEnST(id, NOK[id].t); else delete NOK[id]; }); Object.keys(NOT).forEach(function(id){ notaEnST(id, NOT[id].t); }); }
   function notaDi(id, k, t){ if(!NOTA || NOTA.id !== id) return; var e = D.getElementById('bpNEst'); if(e){ e.className = 'bpNEst ' + k; e.textContent = t; } }
@@ -341,7 +343,7 @@
     var n = NOT[id], q = NQ[id] || (NQ[id] = { f:0 }); clearTimeout(q.t); if(!n || q.vol) return;
     if(n.t === n.b && !n.m.length){ delete NOT[id]; notaDisco(); return notaDi(id, 'ok', 'Guardado'); }
     var env = n.t, mios = n.m.slice(); q.vol = true; if(n.m.indexOf(env) < 0) n.m = n.m.concat(env).slice(-6); notaDisco();
-    llamar('apiBpApunte', [id, env, n.b, mios], function(r){
+    llamar('apiBpApunte', [id.replace(/#r$/, ''), env, n.b, mios, esRec(id) ? 'recogida' : ''], function(r){
       q.vol = false; q.f = 0;
       if(r.unido){ // otra persona escribió a la vez: se queda lo de los dos
         n.t = n.t === env ? r.txt : n.t.indexOf(env) === 0 ? r.txt + n.t.slice(env.length) : r.txt + '\n' + n.t;
@@ -353,7 +355,7 @@
       if(r.unido && !NOTA && visible() && !D.getElementById('bpModal')) pintar();
     }, function(t){
       q.vol = false;
-      if(/ya no existe/i.test(t)){ delete NOT[id]; notaDisco(); notaDi(id, 'mal', 'Este encargo ya no existe'); return aviso('err', 'La nota no se ha guardado: ese encargo ya no existe.'); }
+      if(/ya no existe/i.test(t)){ delete NOT[id]; notaDisco(); notaDi(id, 'mal', 'Este encargo ya no existe'); return aviso('err', (esRec(id) ? 'La dirección' : 'La nota') + ' no se ha guardado: ese encargo ya no existe.'); }
       q.f++; notaDi(id, 'mal', 'Guardada en este ordenador. Se enviará sola en cuanto se pueda.'); notaLuego(id, Math.min(60000, 2000 * Math.pow(2, q.f - 1)));
     });
   }
@@ -362,7 +364,7 @@
   // etiqueta con la nota al pasar el ratón por el botón «Notas» (en móvil no hay ratón: se abre al pulsar)
   function sinTip(){ var t = D.getElementById('bpTip'); if(t) t.remove(); }
   function conTip(b){
-    sinTip(); var x = ST && ST.pend.filter(function(p){ return p.id === b.dataset.id; })[0], n = x && apunte(x); if(!n) return;
+    sinTip(); var x = ST && ST.pend.concat(ST.router).filter(function(p){ return p.id === b.dataset.id; })[0], n = x && apunte(x, b.dataset.a === 'recogida'); if(!n) return;
     var t = D.createElement('div'); t.id = 'bpTip'; t.setAttribute('role', 'tooltip'); t.textContent = n; D.body.appendChild(t);
     var c = b.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
     t.style.left = Math.max(8, Math.min(innerWidth - w - 8, c.left + c.width / 2 - w / 2)) + 'px';
@@ -370,13 +372,13 @@
   }
   D.addEventListener('pointerover', function(e){ if(e.pointerType !== 'mouse' || !e.target.closest) return; var b = e.target.closest('.bpNt.con'); if(b) conTip(b); else sinTip(); });
   D.addEventListener('scroll', sinTip, true); D.addEventListener('pointerleave', sinTip);
-  function abrirNota(x){
-    if(!x) return; sinTip();
-    var m = modal('<div class="bpNCab"><div><h3>Notas</h3><p>' + esc(x.cliente) + '<br><b>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '</b></p></div><button class="bpNX" data-a="cerrar" aria-label="Cerrar la nota">✕</button></div><textarea id="bpNTxt" rows="7" maxlength="2000" placeholder="Escribe aquí. Se guarda solo."></textarea><div id="bpNEst" class="bpNEst" role="status"></div>', 'bpNotaM');
-    NOTA = { id:x.id, base:NOT[x.id] ? NOT[x.id].b : String(x.motivo || '') };
-    var a = D.getElementById('bpNTxt'); a.value = apunte(x); a.focus(); a.selectionStart = a.selectionEnd = a.value.length;
-    if(NOT[x.id]) notaDi(x.id, 'va', 'Guardando…');
-    a.addEventListener('input', function(){ notaEscribe(x.id, a.value); });
+  function abrirNota(x, rec){
+    if(!x) return; sinTip(); var k = x.id + (rec ? '#r' : '');
+    var m = modal('<div class="bpNCab"><div><h3>' + (rec ? 'Dirección de recogida' : 'Notas') + '</h3><p>' + esc(x.cliente) + '<br><b>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '</b></p></div><button class="bpNX" data-a="cerrar" aria-label="Cerrar">✕</button></div><textarea id="bpNTxt" rows="7" maxlength="2000" placeholder="' + (rec ? 'Escribe aquí dónde hay que recoger el router. Se guarda solo.' : 'Escribe aquí. Se guarda solo.') + '"></textarea><div id="bpNEst" class="bpNEst" role="status"></div>', 'bpNotaM');
+    NOTA = { id:k, base:NOT[k] ? NOT[k].b : String((rec ? x.recogida : x.motivo) || '') };
+    var a = D.getElementById('bpNTxt'); a.value = apunte(x, rec); a.focus(); a.selectionStart = a.selectionEnd = a.value.length;
+    if(NOT[k]) notaDi(k, 'va', 'Guardando…');
+    a.addEventListener('input', function(){ notaEscribe(k, a.value); });
     a.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); cerrar(); } });
     var fuera = false; m.addEventListener('pointerdown', function(e){ fuera = e.target === m; }); m.addEventListener('click', function(e){ if(fuera && e.target === m) cerrar(); });
   }
@@ -449,6 +451,7 @@
     if(a === 'copiar') return copiar(b);
     if(a === 'cerrar') return cerrar();
     if(a === 'notas') return abrirNota(x);
+    if(a === 'recogida') return abrirNota(x, true);
     if(a === 'recargar'){ CARGANDO = true; pintar(); return cargar(); }
     if(a === 'tab'){ TAB = v; return pintar(); }
     if(a === 'pegar') return abrirPegar();
