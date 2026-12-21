@@ -169,7 +169,7 @@
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
           return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + cuando + '<div class="bpDer"><div class="bpDerP">' + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + prodHtml(x) + '</div>' +
-            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (apunte(x) ? '<button type="button" class="bpApu" data-a="notas" data-id="' + x.id + '" title="Abrir la nota">' + esc(apunte(x)) + '</button>' : '') + '</div></div>' +
+            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + '</div></div>' +
             '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB bpNt' + (apunte(x) ? ' con' : '') + '" data-a="notas" data-id="' + x.id + '">Notas</button>') +
             (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
         }).join('') + masTarde(c[0], prox) + informe(c[0]) + '</div>';
@@ -246,7 +246,7 @@
   }
   window.addEventListener('resize', function(){ fijarTop(); });
   function pintar(){
-    var v = vista(); if(!v) return;
+    var v = vista(); if(!v) return; sinTip();
     var M = esManu(), com = M || esJorge(), g = grupos(), n = g.atr.length + g.hoy.length; if(TAB === 'com' && !com) TAB = 'pend';
     var act = D.activeElement, foco = act && act.id === 'bpQ' ? act.selectionStart : -1;
     v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && TAB === 'pend') ? barra() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
@@ -354,8 +354,19 @@
   }
   function notaTodas(){ Object.keys(NOT).forEach(notaManda); }
   function notaFin(){ var id = NOTA.id; NOTA = null; notaManda(id); if(visible()) pintar(); }
+  // etiqueta con la nota al pasar el ratón por el botón «Notas» (en móvil no hay ratón: se abre al pulsar)
+  function sinTip(){ var t = D.getElementById('bpTip'); if(t) t.remove(); }
+  function conTip(b){
+    sinTip(); var x = ST && ST.pend.filter(function(p){ return p.id === b.dataset.id; })[0], n = x && apunte(x); if(!n) return;
+    var t = D.createElement('div'); t.id = 'bpTip'; t.setAttribute('role', 'tooltip'); t.textContent = n; D.body.appendChild(t);
+    var c = b.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
+    t.style.left = Math.max(8, Math.min(innerWidth - w - 8, c.left + c.width / 2 - w / 2)) + 'px';
+    t.style.top = (c.top - h - 8 >= 8 ? c.top - h - 8 : c.bottom + 8) + 'px';
+  }
+  D.addEventListener('pointerover', function(e){ if(e.pointerType !== 'mouse' || !e.target.closest) return; var b = e.target.closest('.bpNt.con'); if(b) conTip(b); else sinTip(); });
+  D.addEventListener('scroll', sinTip, true); D.addEventListener('pointerleave', sinTip);
   function abrirNota(x){
-    if(!x) return;
+    if(!x) return; sinTip();
     var m = modal('<div class="bpNCab"><div><h3>Notas</h3><p>' + esc(x.cliente) + '<br><b>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)) + '</b></p></div><button class="bpNX" data-a="cerrar" aria-label="Cerrar la nota">✕</button></div><textarea id="bpNTxt" rows="7" maxlength="2000" placeholder="Escribe aquí. Se guarda solo."></textarea><div id="bpNEst" class="bpNEst" role="status"></div>', 'bpNotaM');
     NOTA = { id:x.id, base:NOT[x.id] ? NOT[x.id].b : String(x.motivo || '') };
     var a = D.getElementById('bpNTxt'); a.value = apunte(x); a.focus(); a.selectionStart = a.selectionEnd = a.value.length;
@@ -551,8 +562,8 @@
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
   .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
-  .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota,.bpDer .bpApu{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-  .bpApu{font:inherit;font-size:13px;color:#3d2f00;background:#fef9c3;border:0;border-radius:8px;padding:6px 10px;max-width:100%;box-sizing:border-box;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}.bpApu:hover{background:#fef08a}.bpApH{white-space:pre-wrap}
+  .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+  #bpTip{position:fixed;z-index:2147482400;max-width:min(340px,calc(100vw - 16px));max-height:50vh;overflow:hidden;box-sizing:border-box;padding:9px 12px;border-radius:10px;background:#fef9c3;border:1px solid #e0b400;color:#3d2f00;font:600 13px/1.45 var(--font,system-ui,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 10px 26px rgba(15,20,28,.22);pointer-events:none}.bpApH{white-space:pre-wrap}
   #view-bajas .bpNt.con{background:#fde047;border-color:#e0b400;color:#3d2f00}#view-bajas .bpNt.con:hover{background:#facc15}
   .bpNCab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.bpNCab h3{margin:0 0 4px}.bpNCab p{margin:0 0 12px}
   .bpNX{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:10px;background:#f1f2f5;color:#37404d;font-size:17px;cursor:pointer}.bpNX:hover{background:#e3e5ea}
