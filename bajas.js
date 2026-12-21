@@ -172,8 +172,8 @@
         c.map(function(x){
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
-          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + prodHtml(x) + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + cuando + '</div>' +
-            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (x.motivo ? '<div class="bpMot"><b>No se pudo</b> ' + esc(fEs(x.motivo.slice(0, 16)) + x.motivo.slice(16)) + '</div>' : '') +
+          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + cuando + '<div class="bpDer"><div class="bpDerP">' + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + prodHtml(x) + '</div>' +
+            (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + (x.motivo ? '<div class="bpMot"><b>No se pudo</b> ' + esc(fEs(x.motivo.slice(0, 16)) + x.motivo.slice(16)) + '</div>' : '') + '</div></div>' +
             '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB" data-a="nopudo" data-id="' + x.id + '">No he podido</button>') +
             (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
         }).join('') + masTarde(c[0], prox) + informe(c[0]) + '</div>';
@@ -504,6 +504,7 @@
     .bpTot{flex-direction:column;align-items:stretch}.bpM{padding:18px 16px}.bpMS{margin:0 -16px;padding:0 16px}
   }
   .bpCia{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.3px;border-radius:999px;padding:3px 10px;line-height:1.2;white-space:nowrap}.bpOtraP{color:var(--bpM);font-style:italic;font-size:13px}.bpFOtra textarea{width:100%;box-sizing:border-box}
+  .bpDer{margin-left:auto;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.bpDerP{display:flex;align-items:center;justify-content:flex-end;gap:6px 10px;flex-wrap:wrap}.bpDer .bpNota,.bpDer .bpMot{flex:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
   .bpCliB{display:flex;align-items:center;gap:8px;margin-left:auto}
   @media(min-width:761px){.bpFila>.bpQue>.bpChip:first-child,.bpBts>.bpChip{min-width:112px;box-sizing:border-box;text-align:center}.bpBts>.bpChip{margin-right:6px}}
   @media(prefers-reduced-motion:reduce){#bpAviso{transition:none}}`;
