@@ -114,8 +114,10 @@
     ((ST && ST.pend) || []).forEach(function(x){ (x.desde < h ? g.atr : x.desde === h ? g.hoy : g.prox).push(x); });
     return g;
   }
+  // clientes distintos con algo que hacer ya (atrasado o de hoy), no actos
+  function nClientes(g){ var o = {}; g.atr.concat(g.hoy).forEach(function(x){ o[clave(x)] = 1; }); return Object.keys(o).length; }
   function pill(){
-    var g = grupos(), n = g.atr.length + g.hoy.length, t = String(n);
+    var g = grupos(), n = nClientes(g), t = String(n);
     var e = D.getElementById('pillBajas'); if(e && ST){ e.textContent = t; e.className = 'pill ' + (n ? (g.atr.length ? 'pillRed' : 'pillGreen') : 'pillGray'); }
     var m = D.getElementById('bpMovN'); if(m){ m.textContent = n ? t : ''; m.style.display = n ? '' : 'none'; }
   }
@@ -250,7 +252,7 @@
   window.addEventListener('resize', function(){ fijarTop(); });
   function pintar(){
     var v = vista(); if(!v) return; sinTip();
-    var M = esManu(), com = M || esJorge(), g = grupos(), n = g.atr.length + g.hoy.length; if(TAB === 'com' && !com) TAB = 'pend';
+    var M = esManu(), com = M || esJorge(), g = grupos(), n = nClientes(g); if(TAB === 'com' && !com) TAB = 'pend';
     var act = D.activeElement, foco = act && act.id === 'bpQ' ? act.selectionStart : -1;
     v.innerHTML = '<div class="bpTop"><h2>Bajas y pausas</h2><div class="bpTabs">' + [['pend', 'Pendiente', n], ['rout', 'Routers por recoger', ST ? ST.router.length : ''], ['hist', 'Historial', '']].concat(com ? [['com', 'Comisiones', '']] : []).map(function(t){ return '<button data-a="tab" data-v="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + (t[2] !== '' ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="bpTopR"><button class="bpB" data-a="recargar">Actualizar</button>' + (M ? '<button class="bpB pri" data-a="pegar">Pegar informe</button>' : '') + '</div></div><div id="bpCuerpo">' + (!ST || (CARGANDO && (TAB === 'pend' || TAB === 'rout')) ? barra() : TAB === 'rout' ? pRout() : TAB === 'hist' ? pHist() : TAB === 'com' ? pCom() : pPend()) + '</div>';
     fijarTop();
