@@ -148,12 +148,12 @@
   function estCls(e){ e = fold(e); return /activ/.test(e) ? 'act' : /paus|suspend|bloq/.test(e) ? 'pau' : /baja|cancel/.test(e) ? 'baj' : 'otr'; }
   function informe(x){
     var inf = ST && ST.informes && ST.informes[clave(x)]; if(!inf || !inf.lin || !inf.lin.length) return '';
-    var mios = {}; ST.pend.concat(ST.router).forEach(function(p){ if(clave(p) === clave(x)) mios[fold(p.prod)] = p; });
+    var mios = {}; ST.pend.forEach(function(p){ if(clave(p) === clave(x)) mios[fold(p.prod)] = p; });
     var nb = inf.lin.filter(function(l){ return l.c; }).length;
     var kc = clave(x);
     return '<details class="bpInf" data-k="' + esc(kc) + '"' + (ABIERTOS[kc] ? ' open' : '') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
-      inf.lin.map(function(l){ var p = mios[fold(l.p)], ya = !!p && ST.pend.indexOf(p) >= 0 && p.desde <= hoy();
-        return '<div class="bpInfR' + (l.c ? ' buena' : '') + (ya ? ' ya' : '') + '"><span class="bpInfP">' + (ya ? '<svg class="bpFle" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path d="M0 5h15V0l11 7-11 7V9H0z" fill="#dc2626"/></svg>' : '') + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (p && (ya || ST.pend.indexOf(p) < 0) ? '<span class="bpChip ' + ACC[p.acc].c + (ya ? ' bpYa' : '') + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
+      inf.lin.map(function(l){ var p = mios[fold(l.p)], ya = !!p && p.desde <= hoy();
+        return '<div class="bpInfR' + (l.c ? ' buena' : '') + (ya ? ' ya' : '') + '"><span class="bpInfP">' + (ya ? '<svg class="bpFle" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path d="M0 5h15V0l11 7-11 7V9H0z" fill="#dc2626"/></svg>' : '') + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (ya ? '<span class="bpChip ' + ACC[p.acc].c + (ya ? ' bpYa' : '') + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
   }
   function esBuena(x){ var inf = ST && ST.informes && ST.informes[clave(x)]; return !!(inf && inf.lin && inf.lin.some(function(l){ return l.c && fold(l.p) === fold(x.prod); })); }
   function unificar(){
