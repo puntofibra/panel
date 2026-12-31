@@ -148,10 +148,27 @@
   function estCls(e){ e = fold(e); return /activ/.test(e) ? 'act' : /paus|suspend|bloq/.test(e) ? 'pau' : /baja|cancel/.test(e) ? 'baj' : 'otr'; }
   // la misma dirección (o número) puede repetirse en un alta nueva: un encargo solo es de este servicio si coincide el alta o, si no se sabe, si no es anterior a ella
   function altaIso(t){ t = String(t || ''); var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); return m ? m[3] + '-' + p2(m[2]) + '-' + p2(m[1]) : /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : ''; }
+  function cerca(a, b){ return Math.abs(dias(a, b)) <= 20; } // el alta puede bailar unos días: si es cercana, es la misma fibra
   function esDeEste(alta, p){
     var a = altaIso(alta), b = altaIso(p.alta), f = String((p.estado === 'HECHO' && p.hecho) || p.desde || '').slice(0, 10);
-    if(a && f && f < a) return false;
-    return !(a && b && a !== b);
+    if(a && b) return cerca(a, b);
+    return !(a && f && f < a);
+  }
+  // antigüedad normal de una fibra para cada encargo: pausa ~3 meses, 2ª pausa ~6 meses, baja más de 6 meses
+  var EDAD = { PAUSA:[80, 165, 'unos 3 meses'], PAUSA2:[165, 0, 'unos 6 meses'], BAJA:[178, 0, 'más de 6 meses'] };
+  function edadTxt(n){ return n < 60 ? plu(Math.max(n, 0), 'día', 'días') : plu(Math.floor(n / 30.4), 'mes', 'meses'); }
+  function malEdad(tipo, alta, acc, desde){
+    var a = altaIso(alta), e = EDAD[acc]; if(tipo !== 'FIBRA' || !a || !e || !/^\d{4}-\d\d-\d\d$/.test(desde || '')) return '';
+    var n = dias(a, desde); if(n >= e[0] && (!e[1] || n <= e[1])) return '';
+    return ACC[acc].t + ' es para fibras de ' + e[2] + ', y esta (alta ' + fEs(a) + ') tendrá ' + edadTxt(n) + '.';
+  }
+  function gemelas(x){ var inf = ST && ST.informes && ST.informes[clave(x)]; return x.tipo === 'FIBRA' && inf && inf.lin ? inf.lin.filter(function(l){ return fold(l.p) === fold(x.prod); }).length : 0; }
+  function cualFibra(x){
+    var a = altaIso(x.alta); if(x.tipo !== 'FIBRA' || !a) return '';
+    var g = gemelas(x), mal = x.estado === 'PENDIENTE' ? malEdad(x.tipo, x.alta, x.acc, x.desde) : '';
+    return '<div class="bpAlta">Alta: <b>' + fEs(a) + '</b> · ' + edadTxt(dias(a, hoy())) + (x.precio ? ' · ' + esc(x.precio) : '') + '</div>' +
+      (g > 1 ? '<div class="bpOjo">⚠️ Hay ' + g + ' fibras en esta dirección. Es solo la del alta ' + fEs(a) + (x.precio ? ' (' + esc(x.precio) + ')' : '') + '.</div>' : '') +
+      (mal ? '<div class="bpOjo">⚠️ ' + esc(mal) + ' Pregunta a Manu antes de hacerlo.</div>' : '');
   }
   function informe(x){
     var inf = ST && ST.informes && ST.informes[clave(x)]; if(!inf || !inf.lin || !inf.lin.length) return '';
@@ -177,7 +194,7 @@
         c.map(function(x){
           var d = dias(x.desde, hoy());
           var cuando = modo === 'atr' && d > 0 ? '<span class="bpTarde">' + plu(d, 'día', 'días') + ' de retraso</span>' : modo === 'prox' ? '<span class="bpCand">Desde el ' + fEs(x.desde) + '</span>' : '';
-          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + cuando + '<div class="bpDer"><div class="bpDerP">' + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + prodHtml(x) + '</div>' +
+          return '<div class="bpFila' + (esBuena(x) ? ' buena' : '') + '"><div class="bpQue">' + cuando + '<div class="bpDer"><div class="bpDerP">' + (esBuena(x) ? '<em class="bpBuena">Línea buena del cliente</em>' : '') + prodHtml(x) + '</div>' + cualFibra(x) +
             (x.nota ? '<div class="bpNota">' + esc(x.nota) + '</div>' : '') + '</div></div>' +
             '<div class="bpBts">' + chip(x.acc) + (modo === 'prox' ? '' : '<button class="bpB ok" data-a="hecho" data-id="' + x.id + '">Hecho</button><button class="bpB bpNt' + (apunte(x) ? ' con' : '') + '" data-a="notas" data-id="' + x.id + '">Notas</button>') +
             (M ? '<button class="bpB" data-a="editar" data-id="' + x.id + '">Cambiar</button><button class="bpB rojo" data-a="quitar" data-id="' + x.id + '">Eliminar</button>' : '') + '</div></div>';
@@ -203,7 +220,7 @@
   }
   function pRout(){
     if(!ST.router.length) return '<div class="bpVacio"><b>No hay routers por recoger</b><span>Cuando se marque como hecha la baja de una fibra, su router saldrá aquí.</span></div>';
-    return sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB bpNt' + (apunte(x, true) ? ' con' : '') + '" data-a="recogida" data-id="' + x.id + '">Dirección de recogida</button><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
+    return sec('Routers por recoger', ST.router.length, '<div class="bpCard">' + ST.router.map(function(x){ return '<div class="bpFila"><div class="bpQue"><b>' + esc(x.cliente) + '</b>' + (x.doc ? cop(x.doc, 'doc') : '') + prodHtml(x) + (altaIso(x.alta) ? '<span class="bpCand">Alta ' + fEs(altaIso(x.alta)) + '</span>' : '') + '<span class="bpCand">Baja hecha el ' + fEs(x.hecho.slice(0, 10)) + '</span></div><div class="bpBts"><button class="bpB bpNt' + (apunte(x, true) ? ' con' : '') + '" data-a="recogida" data-id="' + x.id + '">Dirección de recogida</button><button class="bpB ok" data-a="router" data-id="' + x.id + '">Router recogido</button></div></div>'; }).join('') + '</div>', '', 'Márcalo solo cuando el router esté recogido de verdad. Hasta entonces no cuenta la comisión de ' + eur(ST.comFibra) + '.');
   }
   function comTxt(x){
     if(x.estado !== 'HECHO') return '';
@@ -395,7 +412,8 @@
   window.addEventListener('pagehide', notaTodas); window.addEventListener('online', notaTodas);
   if(Object.keys(NOT).length){ var tNot = setInterval(function(){ if(!token() || window.PF_SUB) return; clearInterval(tNot); notaTodas(); }, 4000); }
   function cambiar(x){
-    return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; accion('editar', [x.id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('textarea').value }, 'Guardado'); },
+    var avisado = '';
+    return preguntar('Cambiar encargo', esc(x.cliente) + '<br>' + (otra(x) ? capCia(otra(x)) : esc(x.prod)), 'Guardar', function(m){ var d = m.querySelector('[type=date]').value; if(!d) return 'Pon la fecha.'; var me = malEdad(x.tipo, x.alta, m.querySelector('select').value, d); if(me && avisado !== me){ avisado = me; return 'Ojo: ' + me + ' Si es correcto, pulsa Guardar otra vez.'; } accion('editar', [x.id], { acc:m.querySelector('select').value, desde:d, nota:m.querySelector('textarea').value }, 'Guardado'); },
       '<div class="bpForm"><label>Qué hay que hacer<select>' + Object.keys(ACC).map(function(k){ return '<option value="' + k + '"' + (k === x.acc ? ' selected' : '') + '>' + ACC[k].t + '</option>'; }).join('') + '</select></label><label>A partir del día<input type="date" value="' + x.desde + '"></label><label>Nota<textarea rows="3" maxlength="300">' + esc(x.nota) + '</textarea></label></div>');
   }
   // Editar desde la tarjeta: abre los servicios del último informe del cliente para encargarle a Jorge alguno más
@@ -428,8 +446,8 @@
       return '<div class="bpCard"><div class="bpCli"><div>' + cabCli(c) + '</div><div class="bpSeg"><span>Todas las líneas</span>' + [['PAUSA', 'Pausar'], ['PAUSA2', '2ª pausa'], ['BAJA', 'Baja'], ['', 'Nada']].map(function(o){ return '<button data-a="todas" data-v="' + ci + '.' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         c.lin.map(function(x, i){
           var k = ci + '.' + i;
-          var mh = malHecho(x);
-          return '<div class="bpFila bpPL ' + (x.acc ? 'si' : '') + (x.delCli ? ' cli' : '') + (mh ? ' mal' : '') + '">' + (mh ? '<div class="bpMal">⚠️ ' + (mh.acc === 'BAJA' ? 'Se pidió dar de baja' : 'Se pidió ' + (mh.acc === 'PAUSA2' ? 'la 2ª pausa' : 'pausar')) + ' desde el ' + fEs(mh.desde) + ' y Jorge la marcó como hecha el ' + fEs(mh.hecho) + ', pero sigue saliendo ' + esc(x.est.toLowerCase()) + '. ' + (mh.acc === 'BAJA' ? 'No debería estar aquí.' : 'Debería estar pausada.') + '</div>' : '') + '<div class="bpPP"><b>' + esc(x.prod) + '</b>' + (x.delCli ? '<em class="bpBuena">Línea buena</em>' : '') + (x.est ? '<span class="bpEst ' + estCls(x.est) + '">' + esc(x.est) + '</span>' : '') + '<small>' + [x.tarifa && x.tarifa !== '—' ? x.tarifa : '', x.precio, x.alta].filter(Boolean).map(esc).join(' · ') + (x.txt ? ' · Nota: ' + esc(x.txt) : '') + '</small>' + (x.prev || []).map(function(p){ return '<small class="pv">' + (p.estado === 'HECHO' ? ACC[p.acc].h + ' hecha el ' + fEs(p.hecho.slice(0, 10)) : 'Ya encargado: ' + ACC[p.acc].t.toLowerCase() + ' desde el ' + fEs(p.desde)) + '</small>'; }).join('') + '</div>' +
+          var mh = malHecho(x), me = x.acc ? malEdad(x.tipo, x.alta, x.acc, x.desde) : '';
+          return '<div class="bpFila bpPL ' + (x.acc ? 'si' : '') + (x.delCli ? ' cli' : '') + (mh || me ? ' mal' : '') + '">' + (mh ? '<div class="bpMal">⚠️ ' + (mh.acc === 'BAJA' ? 'Se pidió dar de baja' : 'Se pidió ' + (mh.acc === 'PAUSA2' ? 'la 2ª pausa' : 'pausar')) + ' desde el ' + fEs(mh.desde) + ' y Jorge la marcó como hecha el ' + fEs(mh.hecho) + ', pero sigue saliendo ' + esc(x.est.toLowerCase()) + '. ' + (mh.acc === 'BAJA' ? 'No debería estar aquí.' : 'Debería estar pausada.') + '</div>' : '') + (me ? '<div class="bpMal">⚠️ ' + esc(me) + '</div>' : '') + '<div class="bpPP"><b>' + esc(x.prod) + '</b>' + (x.delCli ? '<em class="bpBuena">Línea buena</em>' : '') + (x.est ? '<span class="bpEst ' + estCls(x.est) + '">' + esc(x.est) + '</span>' : '') + '<small>' + [x.tarifa && x.tarifa !== '—' ? x.tarifa : '', x.precio, x.alta].filter(Boolean).map(esc).join(' · ') + (x.txt ? ' · Nota: ' + esc(x.txt) : '') + '</small>' + (x.prev || []).map(function(p){ return '<small class="pv">' + (p.estado === 'HECHO' ? ACC[p.acc].h + ' hecha el ' + fEs(p.hecho.slice(0, 10)) : 'Ya encargado: ' + ACC[p.acc].t.toLowerCase() + ' desde el ' + fEs(p.desde)) + '</small>'; }).join('') + '</div>' +
             '<div class="bpSeg ac">' + ['PAUSA', 'PAUSA2', 'BAJA'].map(function(a){ return '<button data-a="poner" data-v="' + k + '.' + a + '" class="' + ACC[a].c + (x.acc === a ? ' on' : '') + '">' + (a === 'PAUSA2' ? '2ª pausa' : a === 'BAJA' ? 'Baja' : 'Pausar') + '</button>'; }).join('') + '</div>' +
             '<div class="bpPD">' + (x.acc ? '<input type="date" data-k="' + k + '.desde" value="' + esc(x.desde) + '" aria-label="A partir del día"><input type="text" data-k="' + k + '.nota" value="' + esc(x.nota) + '" maxlength="300" placeholder="Nota para Jorge">' : '') + '</div></div>';
         }).join('') + '</div>';
@@ -440,8 +458,9 @@
   function guardarPeg(b){
     guardarCampos(); var l = marcados(), er = D.getElementById('bpErr'); if(!l.length) return;
     if(l.some(function(o){ return !/^\d{4}-\d\d-\d\d$/.test(o.x.desde); })){ er.textContent = 'Hay un encargo sin fecha.'; return; }
-    var nc = l.filter(function(o){ return o.x.delCli; }).length;
-    if(nc && !PEG.conf){ PEG.conf = true; er.textContent = 'Ojo: has marcado ' + plu(nc, 'línea que usa el cliente', 'líneas que usa el cliente') + '. Si es correcto, pulsa otra vez.'; b.textContent = 'Sí, guardar ' + plu(l.length, 'encargo', 'encargos'); return; }
+    var nc = l.filter(function(o){ return o.x.delCli; }).length, ne = l.map(function(o){ return malEdad(o.x.tipo, o.x.alta, o.x.acc, o.x.desde); }).filter(Boolean);
+    var ojo = (nc ? 'Ojo: has marcado ' + plu(nc, 'línea que usa el cliente', 'líneas que usa el cliente') + '. ' : '') + ne.map(function(t){ return 'Ojo: ' + t + ' '; }).join('');
+    if(ojo && PEG.conf !== ojo){ PEG.conf = ojo; er.textContent = ojo + 'Si es correcto, pulsa otra vez.'; b.textContent = 'Sí, guardar ' + plu(l.length, 'encargo', 'encargos'); return; }
     b.disabled = true; b.textContent = 'Guardando…'; er.textContent = '';
     var infs = PEG.l.filter(function(c){ return c.lin.some(function(x){ return x.acc; }); }).map(function(c){ return { doc:c.doc, cliente:c.cliente, lin:c.lin.map(function(x){ return { prod:x.prod, tipo:x.tipo, precio:x.precio, alta:x.alta, est:x.est, tarifa:x.tarifa, delCli:x.delCli }; }) }; });
     llamar('apiBpCrear', [l.map(function(o){ return { cliente:o.c.cliente, doc:o.c.doc, cuenta:o.c.cuenta, dir:o.c.dir, prod:o.x.prod, tipo:o.x.tipo, precio:o.x.precio, alta:o.x.alta, acc:o.x.acc, desde:o.x.desde, nota:o.x.nota }; }), infs],
@@ -534,6 +553,7 @@
   .bpCop{border:0;background:none;font:inherit;color:inherit;padding:2px 4px;margin:0 -4px;border-radius:6px;cursor:copy;text-align:left;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .bpCop:hover{background:#e9edf5}.bpCop.num{font-weight:800;font-size:15px}.bpCop.fib{font-weight:700}.bpCop.doc{color:#37404d;font-size:13px}.bpCop.ok{background:#dcf3e4}.bpCop.ok::after{content:" copiado";font-weight:600;font-size:12px;color:#0b5c2c}
   .bpFib{min-width:0}.bpFib i{font-style:normal;color:var(--bpM);margin-right:4px}
+  .bpAlta{font-size:13px;color:var(--bpM)}.bpAlta b{color:inherit}.bpOjo{font-size:13px;font-weight:700;color:#8f1c13;background:#fef1f0;border-radius:8px;padding:6px 10px}
   .bpTarde{color:var(--bpR);font-weight:700;font-size:12.5px}.bpCand{color:var(--bpM);font-size:12.5px}.bpPag{color:#0b5c2c;font-weight:800;font-size:12.5px}.bpEsp{color:#8a5200;font-weight:700;font-size:12.5px}
   .bpCarga{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 20px;background:#fff;border:1px solid var(--bpL);border-radius:12px;color:var(--bpM);text-align:center}.bpCarga b{color:#161b22;font-size:16px}
   .bpBar{width:min(320px,80%);height:6px;border-radius:9px;background:#e6e9ef;overflow:hidden;margin-top:8px}.bpBar i{display:block;width:40%;height:100%;border-radius:9px;background:var(--bpA);animation:bpBar 1.1s ease-in-out infinite}
