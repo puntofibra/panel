@@ -155,7 +155,7 @@
     return !(a && f && f < a);
   }
   // antigüedad normal de una fibra para cada encargo: pausa ~3 meses, 2ª pausa ~6 meses, baja más de 6 meses
-  var EDAD = { PAUSA:[80, 165, 'unos 3 meses'], PAUSA2:[165, 0, 'unos 6 meses'], BAJA:[178, 0, 'más de 6 meses'] };
+  var EDAD = { PAUSA:[50, 165, 'unos 3 meses'], PAUSA2:[150, 0, 'unos 6 meses'], BAJA:[178, 0, 'más de 6 meses'] };
   function edadTxt(n){ return n < 60 ? plu(Math.max(n, 0), 'día', 'días') : plu(Math.floor(n / 30.4), 'mes', 'meses'); }
   function malEdad(tipo, alta, acc, desde){
     var a = altaIso(alta), e = EDAD[acc]; if(tipo !== 'FIBRA' || !a || !e || !/^\d{4}-\d\d-\d\d$/.test(desde || '')) return '';
