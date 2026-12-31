@@ -146,13 +146,20 @@
   // cada cliente sale una sola vez: lo de hoy y lo atrasado van juntos, aunque se encargara en días distintos
   function clave(x){ return fold(x.doc).replace(/[^a-z0-9]/g, '') || ('n:' + fold(x.cliente).replace(/\s+/g, ' ').trim()); }
   function estCls(e){ e = fold(e); return /activ/.test(e) ? 'act' : /paus|suspend|bloq/.test(e) ? 'pau' : /baja|cancel/.test(e) ? 'baj' : 'otr'; }
+  // la misma dirección (o número) puede repetirse en un alta nueva: un encargo solo es de este servicio si coincide el alta o, si no se sabe, si no es anterior a ella
+  function altaIso(t){ t = String(t || ''); var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); return m ? m[3] + '-' + p2(m[2]) + '-' + p2(m[1]) : /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : ''; }
+  function esDeEste(alta, p){
+    var a = altaIso(alta), b = altaIso(p.alta), f = String((p.estado === 'HECHO' && p.hecho) || p.desde || '').slice(0, 10);
+    if(a && f && f < a) return false;
+    return !(a && b && a !== b);
+  }
   function informe(x){
     var inf = ST && ST.informes && ST.informes[clave(x)]; if(!inf || !inf.lin || !inf.lin.length) return '';
-    var mios = {}; ST.pend.forEach(function(p){ if(clave(p) === clave(x)) mios[fold(p.prod)] = p; });
+    var mios = ST.pend.filter(function(p){ return clave(p) === clave(x); });
     var nb = inf.lin.filter(function(l){ return l.c; }).length;
     var kc = clave(x);
     return '<details class="bpInf" data-k="' + esc(kc) + '"' + (ABIERTOS[kc] ? ' open' : '') + '><summary><b class="bpFl">▶</b> Todo lo que tiene el cliente <span>' + plu(inf.lin.length, 'servicio', 'servicios') + (nb ? ' · <b class="bpBuenaT">' + plu(nb, 'línea buena', 'líneas buenas') + '</b>' : '') + ' · informe del ' + fEs(inf.act.slice(0, 10)) + '</span></summary><div class="bpInfL">' +
-      inf.lin.map(function(l){ var p = mios[fold(l.p)], ya = !!p && p.desde <= hoy();
+      inf.lin.map(function(l){ var p = mios.filter(function(q){ return fold(q.prod) === fold(l.p) && esDeEste(l.a, q); })[0], ya = !!p && p.desde <= hoy();
         return '<div class="bpInfR' + (l.c ? ' buena' : '') + (ya ? ' ya' : '') + '"><span class="bpInfP">' + (ya ? '<svg class="bpFle" viewBox="0 0 26 14" width="26" height="14" aria-hidden="true"><path d="M0 5h15V0l11 7-11 7V9H0z" fill="#dc2626"/></svg>' : '') + (l.t === 'F' ? '<i>Fibra</i> ' + esc(l.p.replace(/^fibra\s*-\s*/i, '')) : '<b>' + esc(l.p) + '</b>') + (l.c ? ' <em class="bpBuena">Línea buena</em>' : '') + '</span><span class="bpInfD">' + [l.ta && l.ta !== '—' ? l.ta : '', l.pr, l.a].filter(Boolean).map(esc).join(' · ') + '</span><span class="bpEst ' + estCls(l.e) + '">' + esc(l.e || '—') + '</span>' + (ya ? '<span class="bpChip ' + ACC[p.acc].c + (ya ? ' bpYa' : '') + '">' + ACC[p.acc].h + '</span>' : '<span class="bpNada"></span>') + '</div>'; }).join('') + '</div></details>';
   }
   function esBuena(x){ var inf = ST && ST.informes && ST.informes[clave(x)]; return !!(inf && inf.lin && inf.lin.some(function(l){ return l.c && fold(l.p) === fold(x.prod); })); }
@@ -401,7 +408,7 @@
   function revisar(l){
     modal('', 'gr'); PEG = { l:l, desde:hoy(), conf:false };
     l.forEach(function(c){ c.lin.forEach(function(x){ if(x.acc && !x.desde) x.desde = hoy(); });
-      if(c.doc || c.cliente) llamar('apiBpHistorial', [{ q:c.doc || c.cliente }], function(r){ if(!PEG || PEG.l !== l) return; c.lin.forEach(function(x){ x.prev = r.items.filter(function(i){ return fold(i.prod) === fold(x.prod); }).slice(0, 3); }); c.lin.forEach(function(x){ var m = malHecho(x); if(m && x.acc === m.acc && !x.nota) x.nota = 'Repetir: ' + (m.acc === 'BAJA' ? 'la baja' : 'la pausa') + ' marcada como hecha el ' + fEs(m.hecho.slice(0, 10)) + ' no se hizo bien'; }); guardarCampos(); pintaPeg(); }, function(){}); });
+      if(c.doc || c.cliente) llamar('apiBpHistorial', [{ q:c.doc || c.cliente }], function(r){ if(!PEG || PEG.l !== l) return; c.lin.forEach(function(x){ x.prev = r.items.filter(function(i){ return fold(i.prod) === fold(x.prod) && esDeEste(x.alta, i); }).slice(0, 3); }); c.lin.forEach(function(x){ var m = malHecho(x); if(m && x.acc === m.acc && !x.nota) x.nota = 'Repetir: ' + (m.acc === 'BAJA' ? 'la baja' : 'la pausa') + ' marcada como hecha el ' + fEs(m.hecho.slice(0, 10)) + ' no se hizo bien'; }); guardarCampos(); pintaPeg(); }, function(){}); });
     pintaPeg();
   }
   // una línea móvil que Jorge ya dio de baja (o pausó) y que en el informe nuevo sigue saliendo igual: no se hizo bien
